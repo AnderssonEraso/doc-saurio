@@ -38,119 +38,110 @@ export class ClipboardService {
   }
 
   /**
-   * Copia Todo: Enfermedad + Esquema + Recomendaciones formateadas listas para Historia Clínica o WhatsApp
+   * Copia Todo: Solo el texto explícito ingresado (tratamiento y recomendaciones si existen),
+   * sin emojis, sin nombres de app, sin líneas decorativas ni etiquetas automáticas.
    */
   async copyAll(disease: Disease, treatment: Treatment, recommendations: Recommendation[]): Promise<boolean> {
-    const divider = '──────────────────────────────────────────';
-    
-    // Group recommendations by type
-    const general = recommendations.filter(r => r.type === 'general');
-    const diet = recommendations.filter(r => r.type === 'diet');
-    const alarmSigns = recommendations.filter(r => r.type === 'alarm_sign');
-    const indications = recommendations.filter(r => r.type === 'indication');
+    const parts: string[] = [];
 
-    let text = `🦖 DOCSAURIO - PLAN MÉDICO INTEGRAL\n`;
-    text += `${divider}\n`;
-    text += `🩺 PATOLOGÍA: ${disease.name.toUpperCase()} (CIE-10: ${disease.code})\n`;
-    text += `📋 ESQUEMA: ${treatment.name}\n`;
-    text += `⏱️ DURACIÓN: ${treatment.duration}\n\n`;
-
-    text += `💊 PRESCRIPCIÓN Y POSOLOGÍA:\n`;
-    text += `${treatment.regimen}\n\n`;
-
-    if (treatment.clinicalNotes) {
-      text += `📝 NOTAS CLÍNICAS:\n${treatment.clinicalNotes}\n\n`;
+    const regimen = (treatment.regimen || '').trim();
+    if (regimen) {
+      parts.push(regimen);
     }
 
-    if (recommendations.length > 0) {
-      text += `${divider}\n`;
-      text += `📌 RECOMENDACIONES Y CUIDADOS AL PACIENTE:\n\n`;
+    if (recommendations && recommendations.length > 0) {
+      const recsText = recommendations
+        .map(r => {
+          const title = (r.title || '').trim();
+          const desc = (r.description || '').trim();
+          if (title && desc) return `${title}\n${desc}`;
+          return title || desc;
+        })
+        .filter(Boolean)
+        .join('\n\n');
 
-      if (general.length > 0) {
-        text += `🔹 CUIDADOS GENERALES:\n`;
-        general.forEach(r => {
-          text += `  • ${r.title}: ${r.description}\n`;
-        });
-        text += `\n`;
-      }
-
-      if (diet.length > 0) {
-        text += `🥗 DIETA Y NUTRICIÓN:\n`;
-        diet.forEach(r => {
-          text += `  • ${r.title}: ${r.description}\n`;
-        });
-        text += `\n`;
-      }
-
-      if (indications.length > 0) {
-        text += `📋 INDICACIONES ESPECIALES:\n`;
-        indications.forEach(r => {
-          text += `  • ${r.title}: ${r.description}\n`;
-        });
-        text += `\n`;
-      }
-
-      if (alarmSigns.length > 0) {
-        text += `🚨 SIGNOS DE ALARMA (CONSULTAR A URGENCIAS SI PRESENTA):\n`;
-        alarmSigns.forEach(r => {
-          text += `  ⚠️ ${r.title}: ${r.description}\n`;
-        });
-        text += `\n`;
+      if (recsText) {
+        parts.push(recsText);
       }
     }
 
-    text += `${divider}\n`;
-    text += `Dr(a). Tratante • DocSaurio Clinical System`;
+    const text = parts.join('\n\n');
 
     return this.writeText(
       text,
-      '¡Plan completo copiado!',
-      'Listo para pegar en Historia Clínica o enviar al paciente vía WhatsApp.'
+      '¡Texto copiado!',
+      'Plan copiado al portapapeles solo con el texto explícito.'
     );
   }
 
   /**
-   * Copia Solo Esquema de Tratamiento
+   * Copia Solo Esquema de Tratamiento:
+   * Solo el texto explícito de la prescripción que escribió el usuario.
+   * NO pega recomendaciones, NO agrega "Notas:", NO incluye emojis ni metadatos.
    */
   async copyTreatment(disease: Disease, treatment: Treatment): Promise<boolean> {
-    let text = `💊 TRATAMIENTO: ${disease.name} (${disease.code})\n`;
-    text += `Esquema: ${treatment.name}\n`;
-    text += `Duración: ${treatment.duration}\n\n`;
-    text += `POSOLOGÍA:\n${treatment.regimen}\n`;
-
-    if (treatment.clinicalNotes) {
-      text += `\nNotas: ${treatment.clinicalNotes}\n`;
-    }
+    const text = (treatment.regimen || '').trim();
 
     return this.writeText(
       text,
       '¡Tratamiento copiado!',
-      'Esquema farmacológico copiado al portapapeles.'
+      'Prescripción copiada al portapapeles sin texto adicional.'
     );
   }
 
   /**
-   * Copia Solo Recomendaciones
+   * Copia Solo Recomendaciones:
+   * Solo el texto explícito de las recomendaciones sin emojis ni etiquetas.
    */
   async copyRecommendations(disease: Disease, recommendations: Recommendation[]): Promise<boolean> {
-    let text = `📌 RECOMENDACIONES MÉDICAS - ${disease.name.toUpperCase()}\n\n`;
+    if (!recommendations || recommendations.length === 0) {
+      this.toast.error('Sin recomendaciones', 'No hay recomendaciones registradas para copiar');
+      return false;
+    }
 
-    recommendations.forEach(r => {
-      const typeLabel =
-        r.type === 'alarm_sign'
-          ? '🚨 SIGNO DE ALARMA'
-          : r.type === 'diet'
-          ? '🥗 DIETA'
-          : r.type === 'general'
-          ? '🔹 GENERAL'
-          : '📋 INDICACIÓN';
-      text += `[${typeLabel}] ${r.title}\n${r.description}\n\n`;
-    });
+    const text = recommendations
+      .map(r => {
+        const title = (r.title || '').trim();
+        const desc = (r.description || '').trim();
+        if (title && desc) {
+          return `${title}\n${desc}`;
+        }
+        return title || desc;
+      })
+      .filter(Boolean)
+      .join('\n\n');
 
     return this.writeText(
       text,
       '¡Recomendaciones copiadas!',
-      `${recommendations.length} recomendaciones copiadas al portapapeles.`
+      'Recomendaciones copiadas al portapapeles sin emojis.'
+    );
+  }
+
+  /**
+   * Copia una recomendación individual sin emojis.
+   */
+  async copySingleRecommendation(recommendation: Recommendation): Promise<boolean> {
+    const title = (recommendation.title || '').trim();
+    const desc = (recommendation.description || '').trim();
+    const text = title && desc ? `${title}\n${desc}` : title || desc;
+
+    return this.writeText(
+      text,
+      '¡Recomendación copiada!',
+      'Texto copiado al portapapeles sin emojis.'
+    );
+  }
+
+  /**
+   * Copia solo notas clínicas (si el usuario las necesita por separado sin prefijo 'Notas:').
+   */
+  async copyClinicalNotes(notes: string): Promise<boolean> {
+    const text = (notes || '').trim();
+    return this.writeText(
+      text,
+      '¡Notas copiadas!',
+      'Texto copiado al portapapeles.'
     );
   }
 }

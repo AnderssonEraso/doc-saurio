@@ -379,18 +379,6 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                         <span class="font-mono text-[11px] font-bold text-teal-700 bg-teal-100/70 px-1.5 py-0.5 rounded">
                           {{ disease.code }}
                         </span>
-                        
-                        <!-- Severity Badge -->
-                        <span
-                          class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                          [ngClass]="{
-                            'bg-emerald-100 text-emerald-800': disease.severity === 'mild',
-                            'bg-amber-100 text-amber-800': disease.severity === 'moderate',
-                            'bg-rose-100 text-rose-800': disease.severity === 'severe'
-                          }"
-                        >
-                          {{ disease.severity === 'mild' ? 'Leve' : disease.severity === 'moderate' ? 'Moderada' : 'Severa' }}
-                        </span>
                       </div>
 
                       <h3 class="text-sm font-bold text-slate-800 leading-snug truncate group-hover:text-teal-700 transition">
@@ -491,17 +479,6 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                           <i class="fa-solid mr-1" [ngClass]="cat.icon"></i> {{ cat.name }}
                         </span>
                       }
-
-                      <span
-                        class="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                        [ngClass]="{
-                          'bg-emerald-100 text-emerald-800': disease.severity === 'mild',
-                          'bg-amber-100 text-amber-800': disease.severity === 'moderate',
-                          'bg-rose-100 text-rose-800': disease.severity === 'severe'
-                        }"
-                      >
-                        Complejidad {{ disease.severity === 'mild' ? 'Leve' : disease.severity === 'moderate' ? 'Moderada' : 'Severa' }}
-                      </span>
                     </div>
 
                     <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -594,7 +571,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                         type="button"
                         (click)="copyAll(disease, treatment)"
                         class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 rounded-xl shadow-md shadow-teal-600/20 transition cursor-pointer active:scale-95"
-                        title="Copia la patología, prescripción completa y todas las recomendaciones formateadas con viñetas"
+                        title="Copia el texto del tratamiento y recomendaciones sin emojis ni textos adicionales"
                       >
                         <i class="fa-solid fa-clipboard-check text-sm"></i>
                         <span>Copiar Todo</span>
@@ -605,7 +582,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                         type="button"
                         (click)="copyTreatment(disease, treatment)"
                         class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition cursor-pointer"
-                        title="Copia únicamente la pauta farmacológica"
+                        title="Copia únicamente el texto de la prescripción"
                       >
                         <i class="fa-solid fa-pills text-sky-600"></i>
                         <span>Copiar Tratamiento</span>
@@ -616,7 +593,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                         type="button"
                         (click)="copyRecommendations(disease)"
                         class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition cursor-pointer"
-                        title="Copia las pautas de dieta, signos de alarma e indicaciones"
+                        title="Copia las recomendaciones en texto limpio sin emojis"
                       >
                         <i class="fa-solid fa-list-ul text-amber-600"></i>
                         <span>Copiar Recomendaciones</span>
@@ -670,9 +647,19 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                   @if (treatment.clinicalNotes) {
                     <div class="p-4 rounded-xl bg-sky-50/70 border border-sky-100 flex items-start gap-3 text-xs text-sky-950">
                       <i class="fa-solid fa-circle-info text-sky-600 text-sm mt-0.5"></i>
-                      <div>
-                        <span class="font-bold block mb-0.5">Notas Clínicas & Precauciones Farmacológicas:</span>
-                        <p class="leading-relaxed text-sky-900">{{ treatment.clinicalNotes }}</p>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <span class="font-bold">Notas Clínicas & Precauciones Farmacológicas:</span>
+                          <button
+                            type="button"
+                            (click)="copyClinicalNotes(treatment.clinicalNotes)"
+                            class="text-sky-700 hover:text-sky-900 text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
+                            title="Copiar texto de notas"
+                          >
+                            <i class="fa-regular fa-copy"></i> Copiar Notas
+                          </button>
+                        </div>
+                        <p class="leading-relaxed text-sky-900 whitespace-pre-wrap">{{ treatment.clinicalNotes }}</p>
                       </div>
                     </div>
                   }
@@ -811,9 +798,19 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                             </div>
                           </div>
 
-                          <!-- Action buttons: Reorder, Edit, Delete -->
+                          <!-- Action buttons: Copy, Reorder, Edit, Delete -->
                           <div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition shrink-0">
                             
+                            <!-- Copy Single -->
+                            <button
+                              type="button"
+                              (click)="copySingleRecommendation(rec)"
+                              class="p-1 text-slate-400 hover:text-amber-700 rounded hover:bg-slate-100"
+                              title="Copiar recomendación (sin emojis)"
+                            >
+                              <i class="fa-regular fa-copy text-xs"></i>
+                            </button>
+
                             <!-- Move Up -->
                             <button
                               type="button"
@@ -1317,6 +1314,14 @@ export class DashboardComponent {
   copyRecommendations(disease: Disease): void {
     const recs = this.medical.recommendationsForActiveTreatment();
     this.clipboard.copyRecommendations(disease, recs);
+  }
+
+  copySingleRecommendation(rec: Recommendation): void {
+    this.clipboard.copySingleRecommendation(rec);
+  }
+
+  copyClinicalNotes(notes: string): void {
+    this.clipboard.copyClinicalNotes(notes);
   }
 
   // Visual Helpers

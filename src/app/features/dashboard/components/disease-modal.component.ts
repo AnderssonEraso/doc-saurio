@@ -62,33 +62,18 @@ import { Category } from '../../../core/models/category.model';
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Categoría Médica</label>
-              <select
-                [(ngModel)]="categoryId"
-                name="categoryId"
-                required
-                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
-              >
-                @for (cat of categories; track cat.id) {
-                  <option [value]="cat.id">{{ cat.name }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Severidad / Complejidad</label>
-              <select
-                [(ngModel)]="severity"
-                name="severity"
-                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
-              >
-                <option value="mild">Leve / Primaria</option>
-                <option value="moderate">Moderada</option>
-                <option value="severe">Severa / Alto Riesgo</option>
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Categoría Médica</label>
+            <select
+              [(ngModel)]="categoryId"
+              name="categoryId"
+              required
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
+            >
+              @for (cat of categories; track cat.id) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
           </div>
 
           <div>
