@@ -15,7 +15,10 @@ export class SupabaseService {
       environment.supabase.anonKey,
       {
         auth: {
+          // La sesión se guarda en sessionStorage: se cierra al cerrar la pestaña/ventana
+          // y se mantiene al recargar la página.
           persistSession: true,
+          storage: window.sessionStorage,
           autoRefreshToken: true,
           detectSessionInUrl: true,
         },

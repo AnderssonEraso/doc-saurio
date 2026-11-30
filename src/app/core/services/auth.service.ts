@@ -30,7 +30,7 @@ export class AuthService {
 
   private loadCachedSession(): User | null {
     try {
-      const session = localStorage.getItem(SESSION_STORAGE_KEY);
+      const session = sessionStorage.getItem(SESSION_STORAGE_KEY);
       return session ? JSON.parse(session) : null;
     } catch {
       return null;
@@ -40,9 +40,9 @@ export class AuthService {
   private persistSession(user: User | null): void {
     this._currentUser.set(user);
     if (user) {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
     } else {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
     }
   }
 
