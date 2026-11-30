@@ -2,11 +2,13 @@ import { Component, EventEmitter, Input, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Treatment } from '../../../core/models/treatment.model';
+import { RichTextEditorComponent } from '../../../shared/components/rich-text-editor.component';
+import { hasText, toHtml } from '../../../core/utils/rich-text';
 
 @Component({
   selector: 'app-treatment-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RichTextEditorComponent],
   template: `
     <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
@@ -74,29 +76,23 @@ import { Treatment } from '../../../core/models/treatment.model';
                 <i class="fa-solid fa-wand-magic-sparkles text-purple-500"></i> Asistente Clínico IA
               </button>
             </div>
-            <textarea
-              [(ngModel)]="regimen"
-              name="regimen"
-              required
-              rows="6"
-              placeholder="1. Fármaco A dosis: Vía oral cada X horas...
-2. Fármaco B dosis: Vía oral cada X horas..."
-              class="w-full px-3 py-2 font-mono text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 leading-relaxed"
-            ></textarea>
+            <app-rich-text-editor
+              [(value)]="regimen"
+              [minHeight]="160"
+              placeholder="1. Fármaco A dosis: Vía oral cada X horas..."
+            ></app-rich-text-editor>
             <p class="text-[11px] text-slate-400 mt-1">
-              Se recomienda redactar en líneas numeradas para facilitar el copiado a la historia clínica.
+              Usa títulos, negrita y listas como en Word; al copiar y pegar en la historia clínica se conserva el formato.
             </p>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Notas Clínicas y Precauciones (Opcional)</label>
-            <textarea
-              [(ngModel)]="clinicalNotes"
-              name="clinicalNotes"
-              rows="2"
+            <app-rich-text-editor
+              [(value)]="clinicalNotes"
+              [minHeight]="70"
               placeholder="Contraindicaciones, monitoreo analítico, ajuste renal..."
-              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
-            ></textarea>
+            ></app-rich-text-editor>
           </div>
 
           <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -136,15 +132,15 @@ export class TreatmentModalComponent implements OnInit {
   ngOnInit(): void {
     if (this.treatment) {
       this.name = this.treatment.name;
-      this.regimen = this.treatment.regimen;
+      this.regimen = toHtml(this.treatment.regimen);
       this.duration = this.treatment.duration;
-      this.clinicalNotes = this.treatment.clinicalNotes || '';
+      this.clinicalNotes = toHtml(this.treatment.clinicalNotes);
     }
   }
 
   onSubmit(e: Event): void {
     e.preventDefault();
-    if (!this.name.trim() || !this.regimen.trim()) return;
+    if (!this.name.trim() || !hasText(this.regimen)) return;
 
     this.save.emit({
       id: this.treatment?.id,
@@ -152,7 +148,7 @@ export class TreatmentModalComponent implements OnInit {
       name: this.name.trim(),
       regimen: this.regimen.trim(),
       duration: this.duration.trim(),
-      clinicalNotes: this.clinicalNotes.trim(),
+      clinicalNotes: hasText(this.clinicalNotes) ? this.clinicalNotes.trim() : '',
     });
   }
 }

@@ -3,6 +3,10 @@ import { Disease } from '../models/disease.model';
 import { Treatment } from '../models/treatment.model';
 import { Recommendation } from '../models/recommendation.model';
 import { ToastService } from './toast.service';
+import { hasText, toHtml, toPlainText } from '../utils/rich-text';
+
+const escapeHtml = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 @Injectable({
   providedIn: 'root',
@@ -38,110 +42,127 @@ export class ClipboardService {
   }
 
   /**
-   * Copia Todo: Solo el texto explícito ingresado (tratamiento y recomendaciones si existen),
-   * sin emojis, sin nombres de app, sin líneas decorativas ni etiquetas automáticas.
+   * Copia con formato: escribe text/html (se pega en Word con títulos, negritas y listas)
+   * y text/plain como respaldo.
+   */
+  private async writeRich(html: string, plain: string, title: string, subtitle: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([plain], { type: 'text/plain' }),
+          }),
+        ]);
+      } else {
+        const holder = document.createElement('div');
+        holder.contentEditable = 'true';
+        holder.innerHTML = html;
+        holder.style.position = 'fixed';
+        holder.style.left = '-999999px';
+        holder.style.top = '-999999px';
+        document.body.appendChild(holder);
+        const range = document.createRange();
+        range.selectNodeContents(holder);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+        document.execCommand('copy');
+        sel?.removeAllRanges();
+        holder.remove();
+      }
+
+      this.toast.success(title, subtitle, 'fa-copy');
+      return true;
+    } catch (err) {
+      console.error('Clipboard copy error:', err);
+      return this.writeText(plain, title, subtitle);
+    }
+  }
+
+  private recommendationHtml(r: Recommendation): string {
+    const title = (r.title || '').trim();
+    const desc = toHtml(r.description);
+    return `${title ? `<h2>${escapeHtml(title)}</h2>` : ''}${desc}`;
+  }
+
+  private recommendationPlain(r: Recommendation): string {
+    const title = (r.title || '').trim();
+    const desc = toPlainText(r.description);
+    if (title && desc) return title + '\n' + desc;
+    return title || desc;
+  }
+
+  /**
+   * Copia Todo: tratamiento y recomendaciones con su formato (títulos, negrita, listas).
    */
   async copyAll(disease: Disease, treatment: Treatment, recommendations: Recommendation[]): Promise<boolean> {
-    const parts: string[] = [];
+    const htmlParts: string[] = [];
+    const plainParts: string[] = [];
 
-    const regimen = (treatment.regimen || '').trim();
-    if (regimen) {
-      parts.push(regimen);
+    if (hasText(treatment.regimen)) {
+      htmlParts.push(toHtml(treatment.regimen));
+      plainParts.push(toPlainText(treatment.regimen));
     }
 
-    if (recommendations && recommendations.length > 0) {
-      const recsText = recommendations
-        .map(r => {
-          const title = (r.title || '').trim();
-          const desc = (r.description || '').trim();
-          if (title && desc) return `${title}\n${desc}`;
-          return title || desc;
-        })
-        .filter(Boolean)
-        .join('\n\n');
-
-      if (recsText) {
-        parts.push(recsText);
+    (recommendations || []).forEach(r => {
+      const plain = this.recommendationPlain(r);
+      if (plain) {
+        htmlParts.push(this.recommendationHtml(r));
+        plainParts.push(plain);
       }
-    }
+    });
 
-    const text = parts.join('\n\n');
-
-    return this.writeText(
-      text,
+    return this.writeRich(
+      htmlParts.join(''),
+      plainParts.join('\n\n'),
       '¡Texto copiado!',
-      'Plan copiado al portapapeles solo con el texto explícito.'
+      'Plan copiado con su formato; pégalo en Word o la historia clínica.'
     );
   }
 
-  /**
-   * Copia Solo Esquema de Tratamiento:
-   * Solo el texto explícito de la prescripción que escribió el usuario.
-   * NO pega recomendaciones, NO agrega "Notas:", NO incluye emojis ni metadatos.
-   */
+  /** Copia solo el esquema de tratamiento, con formato. */
   async copyTreatment(disease: Disease, treatment: Treatment): Promise<boolean> {
-    const text = (treatment.regimen || '').trim();
-
-    return this.writeText(
-      text,
+    return this.writeRich(
+      toHtml(treatment.regimen),
+      toPlainText(treatment.regimen),
       '¡Tratamiento copiado!',
-      'Prescripción copiada al portapapeles sin texto adicional.'
+      'Prescripción copiada con su formato.'
     );
   }
 
-  /**
-   * Copia Solo Recomendaciones:
-   * Solo el texto explícito de las recomendaciones sin emojis ni etiquetas.
-   */
+  /** Copia solo las recomendaciones, con formato. */
   async copyRecommendations(disease: Disease, recommendations: Recommendation[]): Promise<boolean> {
     if (!recommendations || recommendations.length === 0) {
       this.toast.error('Sin recomendaciones', 'No hay recomendaciones registradas para copiar');
       return false;
     }
 
-    const text = recommendations
-      .map(r => {
-        const title = (r.title || '').trim();
-        const desc = (r.description || '').trim();
-        if (title && desc) {
-          return `${title}\n${desc}`;
-        }
-        return title || desc;
-      })
-      .filter(Boolean)
-      .join('\n\n');
-
-    return this.writeText(
-      text,
+    return this.writeRich(
+      recommendations.map(r => this.recommendationHtml(r)).join(''),
+      recommendations.map(r => this.recommendationPlain(r)).filter(Boolean).join('\n\n'),
       '¡Recomendaciones copiadas!',
-      'Recomendaciones copiadas al portapapeles sin emojis.'
+      'Recomendaciones copiadas con su formato.'
     );
   }
 
-  /**
-   * Copia una recomendación individual sin emojis.
-   */
+  /** Copia una recomendación individual, con formato. */
   async copySingleRecommendation(recommendation: Recommendation): Promise<boolean> {
-    const title = (recommendation.title || '').trim();
-    const desc = (recommendation.description || '').trim();
-    const text = title && desc ? `${title}\n${desc}` : title || desc;
-
-    return this.writeText(
-      text,
+    return this.writeRich(
+      this.recommendationHtml(recommendation),
+      this.recommendationPlain(recommendation),
       '¡Recomendación copiada!',
-      'Texto copiado al portapapeles sin emojis.'
+      'Texto copiado con su formato.'
     );
   }
 
-  /**
-   * Copia solo notas clínicas (si el usuario las necesita por separado sin prefijo 'Notas:').
-   */
+  /** Copia las notas clínicas, con formato. */
   async copyClinicalNotes(notes: string): Promise<boolean> {
-    const text = (notes || '').trim();
-    return this.writeText(
-      text,
+    return this.writeRich(
+      toHtml(notes),
+      toPlainText(notes),
       '¡Notas copiadas!',
-      'Texto copiado al portapapeles.'
+      'Texto copiado con su formato.'
     );
   }
 }

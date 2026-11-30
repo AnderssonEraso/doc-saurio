@@ -11,6 +11,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { Category } from '../../core/models/category.model';
 import { Disease } from '../../core/models/disease.model';
 import { Treatment } from '../../core/models/treatment.model';
+import { toHtml } from '../../core/utils/rich-text';
 import { Recommendation, RecommendationType } from '../../core/models/recommendation.model';
 import { AiGeneratedDraft } from '../../core/services/ai-assistant.service';
 
@@ -638,9 +639,10 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                       </button>
                     </div>
 
-                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 font-mono text-xs text-slate-800 whitespace-pre-wrap leading-relaxed shadow-inner">
-                      {{ treatment.regimen }}
-                    </div>
+                    <div
+                      class="rich-content p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-800 leading-relaxed shadow-inner"
+                      [innerHTML]="rich(treatment.regimen)"
+                    ></div>
                   </div>
 
                   <!-- Clinical Notes -->
@@ -659,7 +661,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                             <i class="fa-regular fa-copy"></i> Copiar Notas
                           </button>
                         </div>
-                        <p class="leading-relaxed text-sky-900 whitespace-pre-wrap">{{ treatment.clinicalNotes }}</p>
+                        <div class="rich-content leading-relaxed text-sky-900" [innerHTML]="rich(treatment.clinicalNotes)"></div>
                       </div>
                     </div>
                   }
@@ -794,7 +796,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
                                 </span>
                               </div>
 
-                              <p class="text-xs text-slate-600 leading-relaxed">{{ rec.description }}</p>
+                              <div class="rich-content text-xs text-slate-600 leading-relaxed" [innerHTML]="rich(rec.description)"></div>
                             </div>
                           </div>
 
@@ -1318,6 +1320,11 @@ export class DashboardComponent {
 
   copySingleRecommendation(rec: Recommendation): void {
     this.clipboard.copySingleRecommendation(rec);
+  }
+
+  /** Convierte texto plano antiguo o HTML del editor en HTML para mostrar. */
+  rich(value: string | null | undefined): string {
+    return toHtml(value);
   }
 
   copyClinicalNotes(notes: string): void {

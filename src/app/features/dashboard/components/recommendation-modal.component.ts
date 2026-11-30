@@ -2,14 +2,16 @@ import { Component, EventEmitter, Input, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Recommendation, RecommendationType } from '../../../core/models/recommendation.model';
+import { RichTextEditorComponent } from '../../../shared/components/rich-text-editor.component';
+import { hasText, toHtml } from '../../../core/utils/rich-text';
 
 @Component({
   selector: 'app-recommendation-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RichTextEditorComponent],
   template: `
     <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
+      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
         
         <!-- Header -->
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
@@ -63,14 +65,11 @@ import { Recommendation, RecommendationType } from '../../../core/models/recomme
 
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Descripción y Detalles para el Paciente</label>
-            <textarea
-              [(ngModel)]="description"
-              name="description"
-              required
-              rows="4"
+            <app-rich-text-editor
+              [(value)]="description"
+              [minHeight]="140"
               placeholder="Explicación clara de qué debe hacer o evitar el paciente..."
-              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-            ></textarea>
+            ></app-rich-text-editor>
           </div>
 
           <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -110,13 +109,13 @@ export class RecommendationModalComponent implements OnInit {
     if (this.recommendation) {
       this.type = this.recommendation.type;
       this.title = this.recommendation.title;
-      this.description = this.recommendation.description;
+      this.description = toHtml(this.recommendation.description);
     }
   }
 
   onSubmit(e: Event): void {
     e.preventDefault();
-    if (!this.title.trim() || !this.description.trim()) return;
+    if (!this.title.trim() || !hasText(this.description)) return;
 
     this.save.emit({
       id: this.recommendation?.id,
