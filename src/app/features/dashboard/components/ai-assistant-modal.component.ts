@@ -10,8 +10,8 @@ import { AiAssistantService, AiGeneratedDraft } from '../../../core/services/ai-
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-purple-100 overflow-hidden transform transition-all">
+    <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex p-4">
+      <div class="m-auto bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-purple-100 overflow-hidden transform transition-all">
         
         <!-- Header -->
         <div class="px-6 py-4 border-b border-purple-100 flex items-center justify-between bg-gradient-to-r from-purple-50 via-indigo-50/50 to-white">

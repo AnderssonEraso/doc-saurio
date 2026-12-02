@@ -185,14 +185,14 @@ import { getDisplayName } from '../../core/models/user.model';
                 <img
                   src="docsaurio-logo.png"
                   alt="DocSaurio Logo"
-                  class="w-11 h-11 object-contain drop-shadow-sm hover:scale-105 transition-transform"
+                  class="w-9 h-9 sm:w-11 sm:h-11 object-contain drop-shadow-sm hover:scale-105 transition-transform"
                 />
                 <div>
-                  <h1 class="text-xl font-extrabold tracking-tight text-slate-900 leading-none flex items-center gap-1">
+                  <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-none flex items-center gap-1">
                     Doc<span class="text-emerald-600">Saurio</span>
                     <span class="text-xs">🩺</span>
                   </h1>
-                  <span class="text-[10px] font-semibold text-emerald-700 tracking-wider uppercase block mt-0.5">
+                  <span class="hidden sm:block text-[10px] font-semibold text-emerald-700 tracking-wider uppercase mt-0.5">
                     Notas Clínicas & Herramientas
                   </span>
                 </div>
@@ -410,11 +410,11 @@ import { getDisplayName } from '../../core/models/user.model';
                     </div>
 
                     <!-- Disease Options (Edit/Delete) -->
-                    <div class="opacity-0 group-hover:opacity-100 transition flex items-center gap-1">
+                    <div class="md:opacity-0 md:group-hover:opacity-100 transition flex items-center gap-0.5 shrink-0">
                       <button
                         type="button"
                         (click)="openEditDiseaseModal(disease, $event)"
-                        class="p-1 text-slate-400 hover:text-teal-700 rounded"
+                        class="p-2 md:p-1 text-slate-400 hover:text-teal-700 rounded"
                         title="Editar Patología"
                       >
                         <i class="fa-solid fa-pen text-xs"></i>
@@ -422,7 +422,7 @@ import { getDisplayName } from '../../core/models/user.model';
                       <button
                         type="button"
                         (click)="confirmDeleteDisease(disease, $event)"
-                        class="p-1 text-slate-400 hover:text-rose-600 rounded"
+                        class="p-2 md:p-1 text-slate-400 hover:text-rose-600 rounded"
                         title="Eliminar Patología"
                       >
                         <i class="fa-regular fa-trash-can text-xs"></i>
@@ -510,7 +510,7 @@ import { getDisplayName } from '../../core/models/user.model';
                   </div>
 
                   <!-- Quick Disease Actions -->
-                  <div class="flex items-center gap-1.5 self-start shrink-0">
+                  <div class="flex flex-wrap items-center gap-1.5 self-start">
                     <button
                       type="button"
                       (click)="openAiAssistantForDisease()"
@@ -566,7 +566,7 @@ import { getDisplayName } from '../../core/models/user.model';
               <!-- Treatment Details & Prescriptions Area -->
               @if (medical.activeTreatment(); as treatment) {
                 
-                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-6">
                   
                   <!-- Top Bar: Title, Duration, and CLIPBOARD QUICK COPY BUTTONS (RF-07) -->
                   <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -687,7 +687,7 @@ import { getDisplayName } from '../../core/models/user.model';
                 </div>
 
                 <!-- RECOMMENDATIONS SECTION (RF-05) -->
-                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-4">
                   
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div>
@@ -782,9 +782,9 @@ import { getDisplayName } from '../../core/models/user.model';
                           'bg-rose-50/40 border-rose-200/80 shadow-xs ring-1 ring-rose-500/10': rec.type === 'alarm_sign'
                         }"
                       >
-                        <div class="flex items-start justify-between gap-3">
+                        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                           
-                          <div class="flex items-start gap-3 flex-1">
+                          <div class="flex items-start gap-3 flex-1 min-w-0">
                             <!-- Type Icon -->
                             <div
                               class="w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 mt-0.5"
@@ -819,13 +819,13 @@ import { getDisplayName } from '../../core/models/user.model';
                           </div>
 
                           <!-- Action buttons: Copy, Reorder, Edit, Delete -->
-                          <div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition shrink-0">
+                          <div class="flex items-center justify-end gap-1 sm:opacity-70 sm:group-hover:opacity-100 transition shrink-0 self-end sm:self-start pt-2 sm:pt-0 border-t border-slate-100 sm:border-0 w-full sm:w-auto">
                             
                             <!-- Copy Single -->
                             <button
                               type="button"
                               (click)="copySingleRecommendation(rec)"
-                              class="p-1 text-slate-400 hover:text-amber-700 rounded hover:bg-slate-100"
+                              class="p-2 md:p-1 text-slate-400 hover:text-amber-700 rounded hover:bg-slate-100"
                               title="Copiar recomendación (sin emojis)"
                             >
                               <i class="fa-regular fa-copy text-xs"></i>
@@ -835,7 +835,7 @@ import { getDisplayName } from '../../core/models/user.model';
                             <button
                               type="button"
                               (click)="medical.moveRecommendation(rec.id, 'up')"
-                              class="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100"
+                              class="p-2 md:p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100"
                               title="Subir prioridad"
                             >
                               <i class="fa-solid fa-arrow-up text-xs"></i>
@@ -845,7 +845,7 @@ import { getDisplayName } from '../../core/models/user.model';
                             <button
                               type="button"
                               (click)="medical.moveRecommendation(rec.id, 'down')"
-                              class="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100"
+                              class="p-2 md:p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100"
                               title="Bajar prioridad"
                             >
                               <i class="fa-solid fa-arrow-down text-xs"></i>
@@ -855,7 +855,7 @@ import { getDisplayName } from '../../core/models/user.model';
                             <button
                               type="button"
                               (click)="openEditRecommendationModal(rec)"
-                              class="p-1 text-slate-400 hover:text-teal-700 rounded hover:bg-slate-100"
+                              class="p-2 md:p-1 text-slate-400 hover:text-teal-700 rounded hover:bg-slate-100"
                               title="Editar"
                             >
                               <i class="fa-solid fa-pen text-xs"></i>
@@ -865,7 +865,7 @@ import { getDisplayName } from '../../core/models/user.model';
                             <button
                               type="button"
                               (click)="confirmDeleteRecommendation(rec)"
-                              class="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100 cursor-pointer"
+                              class="p-2 md:p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100 cursor-pointer"
                               title="Eliminar"
                             >
                               <i class="fa-regular fa-trash-can text-xs"></i>

@@ -13,11 +13,11 @@ import { UserAvatarComponent } from '../../../shared/components/user-avatar.comp
   imports: [CommonModule, FormsModule, UserAvatarComponent],
   template: `
     <div
-      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 overflow-y-auto flex p-4"
       (click)="onOverlayClick($event)"
     >
       <div
-        class="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100 overflow-hidden max-h-[92vh] flex flex-col"
+        class="m-auto bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100 overflow-hidden max-h-[92dvh] flex flex-col"
         (click)="$event.stopPropagation()"
       >
         <!-- Header -->

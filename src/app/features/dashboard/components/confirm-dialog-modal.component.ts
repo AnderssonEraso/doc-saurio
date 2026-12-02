@@ -7,11 +7,11 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <div
-      class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 transition-all"
+      class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex p-4 transition-all"
       (click)="onBackdropClick($event)"
     >
       <div
-        class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all p-6 text-center animate-in fade-in zoom-in-95 duration-150"
+        class="m-auto bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all p-6 text-center animate-in fade-in zoom-in-95 duration-150"
         (click)="$event.stopPropagation()"
       >
         <!-- Icon Badge -->

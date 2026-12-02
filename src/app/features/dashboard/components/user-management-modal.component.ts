@@ -11,8 +11,8 @@ import { CreateUserModalComponent } from './create-user-modal.component';
   standalone: true,
   imports: [UserAvatarComponent, CommonModule, FormsModule, CreateUserModalComponent],
   template: `
-    <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
+    <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex p-4">
+      <div class="m-auto bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
         
         <!-- Header -->
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
@@ -103,7 +103,7 @@ import { CreateUserModalComponent } from './create-user-modal.component';
           </div>
 
           <!-- Table of Users -->
-          <div class="overflow-hidden border border-slate-200 rounded-xl max-h-[360px] overflow-y-auto">
+          <div class="border border-slate-200 rounded-xl max-h-[360px] overflow-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
               <thead class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider sticky top-0 z-10">
                 <tr>
