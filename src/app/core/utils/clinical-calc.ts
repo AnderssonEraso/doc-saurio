@@ -162,3 +162,98 @@ export const round = (n: number, d = 1): number => {
   const f = Math.pow(10, d);
   return Math.round(n * f) / f;
 };
+
+/* ───────────── Quemaduras: superficie corporal quemada (SCQ) y Parkland ───────────── */
+
+export type BurnMode = 'adult' | 'child';
+
+export interface BurnRegion {
+  id: string;
+  label: string;
+  view: 'a' | 'p';
+  /** % de superficie corporal total (regla de los 9 adulto / niño según tabla). */
+  adult: number;
+  child: number;
+  /** Geometría dentro de una figura de 120 × 290. */
+  x: number; y: number; w: number; h: number; rx: number;
+}
+
+const R = (id: string, label: string, view: 'a' | 'p', adult: number, child: number, x: number, y: number, w: number, h: number, rx = 6): BurnRegion =>
+  ({ id, label, view, adult, child, x, y, w, h, rx });
+
+/** Adulto: cabeza 9, tronco 36 (18+18), brazos 9 c/u, piernas 18 c/u, genitales 1. Niño: cabeza 18, tronco 36, brazos 9, piernas 14. */
+export const BURN_REGIONS: BurnRegion[] = [
+  // Vista anterior (a la izquierda del espectador = lado derecho del paciente)
+  R('head-a', 'Cabeza (anterior)', 'a', 4.5, 9, 44, 2, 32, 38, 16),
+  R('chest', 'Tórax anterior', 'a', 9, 9, 38, 44, 44, 46),
+  R('abd', 'Abdomen anterior', 'a', 9, 9, 40, 92, 40, 44),
+  R('genit', 'Genitales / periné', 'a', 1, 0, 52, 138, 16, 14, 4),
+  R('arm-r-a', 'Brazo derecho (anterior)', 'a', 4.5, 4.5, 14, 46, 20, 100, 9),
+  R('arm-l-a', 'Brazo izquierdo (anterior)', 'a', 4.5, 4.5, 86, 46, 20, 100, 9),
+  R('leg-r-a', 'Pierna derecha (anterior)', 'a', 9, 7, 40, 154, 19, 132, 8),
+  R('leg-l-a', 'Pierna izquierda (anterior)', 'a', 9, 7, 61, 154, 19, 132, 8),
+  // Vista posterior (a la izquierda del espectador = lado izquierdo del paciente)
+  R('head-p', 'Cabeza (posterior)', 'p', 4.5, 9, 44, 2, 32, 38, 16),
+  R('uback', 'Espalda alta', 'p', 9, 9, 38, 44, 44, 46),
+  R('lback', 'Espalda baja y glúteos', 'p', 9, 9, 40, 92, 40, 60),
+  R('arm-l-p', 'Brazo izquierdo (posterior)', 'p', 4.5, 4.5, 14, 46, 20, 100, 9),
+  R('arm-r-p', 'Brazo derecho (posterior)', 'p', 4.5, 4.5, 86, 46, 20, 100, 9),
+  R('leg-l-p', 'Pierna izquierda (posterior)', 'p', 9, 7, 40, 154, 19, 132, 8),
+  R('leg-r-p', 'Pierna derecha (posterior)', 'p', 9, 7, 61, 154, 19, 132, 8),
+];
+
+/** SCQ total: cada región aporta su % × fracción quemada (0–1). */
+export function burnTbsa(fractions: Record<string, number>, mode: BurnMode): number {
+  const total = BURN_REGIONS.reduce((s, r) => s + (mode === 'adult' ? r.adult : r.child) * (fractions[r.id] ?? 0), 0);
+  return Math.min(100, total);
+}
+
+export interface ParklandInput {
+  weightKg: number;
+  tbsa: number;
+  /** Horas transcurridas desde la quemadura (no desde la llegada). */
+  hoursSinceBurn: number;
+  /** mL/kg/%SCQ */
+  factor: number;
+  child: boolean;
+}
+
+export interface ParklandResult {
+  total24: number;
+  first8: number;
+  next16: number;
+  /** mL/h para completar la 1.ª mitad en lo que resta de las primeras 8 h (null si ya pasaron). */
+  firstRate: number | null;
+  secondRate: number;
+  /** Velocidad inicial (regla de 10, solo adultos). */
+  initialRate: number | null;
+  maintenancePerHour: number | null;
+  maintenancePerDay: number | null;
+  urineTargetMlH: number;
+  urineTargetLabel: string;
+}
+
+export function parkland(i: ParklandInput): ParklandResult | null {
+  if (!(i.weightKg > 0) || !(i.tbsa > 0) || !(i.factor > 0)) return null;
+  const total24 = i.factor * i.weightKg * i.tbsa;
+  const first8 = total24 / 2;
+  const next16 = total24 / 2;
+  const elapsed = Math.max(0, i.hoursSinceBurn || 0);
+  const firstRate = elapsed < 8 ? first8 / (8 - elapsed) : null;
+  let initialRate: number | null = null;
+  if (!i.child) {
+    initialRate = i.tbsa * 10;
+    if (i.weightKg > 80) initialRate += Math.ceil((i.weightKg - 80) / 10) * 100;
+  }
+  const maint = i.child ? hollidaySegar(i.weightKg) : null;
+  const perKg = i.child && i.weightKg < 30 ? 1 : 0.5;
+  return {
+    total24, first8, next16, firstRate,
+    secondRate: next16 / 16,
+    initialRate,
+    maintenancePerHour: maint ? maint.mlPerHour : null,
+    maintenancePerDay: maint ? maint.mlPerDay : null,
+    urineTargetMlH: perKg * i.weightKg,
+    urineTargetLabel: `${perKg} mL/kg/h`,
+  };
+}

@@ -27,6 +27,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
 import { ProfileModalComponent } from './components/profile-modal.component';
 import { DoseCalculatorModalComponent } from './components/dose-calculator-modal.component';
 import { ClinicalCalculatorsModalComponent } from './components/clinical-calculators-modal.component';
+import { SCALES } from '../../core/utils/clinical-scales';
 import { SharedSchemesModalComponent } from './components/shared-schemes-modal.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar.component';
 import { getDisplayName } from '../../core/models/user.model';
@@ -148,9 +149,13 @@ import { getDisplayName } from '../../core/models/user.model';
               <button type="button" (click)="showDoseModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
                 <i class="fa-solid fa-syringe text-sky-600 w-5"></i><span>Calculadora de dosis</span>
               </button>
-              <button type="button" (click)="showCalcModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
-                <i class="fa-solid fa-calculator text-teal-600 w-5"></i><span>Calculadoras clínicas</span>
-              </button>
+              <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Calculadoras y escalas</p>
+              @for (c of calcTools; track c.id) {
+                <button type="button" (click)="openCalc(c.id); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
+                  <i class="fa-solid text-teal-600 w-5" [ngClass]="c.icon"></i><span>{{ c.label }}</span>
+                </button>
+              }
+              <div class="h-px bg-slate-100 my-1"></div>
               <button type="button" (click)="showSharedModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
                 <i class="fa-solid fa-people-arrows text-violet-600 w-5"></i><span>Esquemas compartidos</span>
               </button>
@@ -247,7 +252,7 @@ import { getDisplayName } from '../../core/models/user.model';
               </button>
 
               <!-- Herramientas -->
-              <div class="relative">
+              <div class="relative hidden lg:block">
                 <button
                   type="button"
                   (click)="showToolsMenu.set(!showToolsMenu())"
@@ -264,7 +269,7 @@ import { getDisplayName } from '../../core/models/user.model';
                     <button type="button" (click)="showDoseModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
                       <i class="fa-solid fa-syringe text-sky-600 w-4"></i><span>Calculadora de dosis</span>
                     </button>
-                    <button type="button" (click)="showCalcModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
+                    <button type="button" (click)="openCalc('bmi'); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
                       <i class="fa-solid fa-calculator text-teal-600 w-4"></i><span>Calculadoras clínicas</span>
                     </button>
                     <button type="button" (click)="showSharedModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
@@ -1078,7 +1083,7 @@ import { getDisplayName } from '../../core/models/user.model';
         <app-dose-calculator-modal (closed)="showDoseModal.set(false)"></app-dose-calculator-modal>
       }
       @if (showCalcModal()) {
-        <app-clinical-calculators-modal (closed)="showCalcModal.set(false)"></app-clinical-calculators-modal>
+        <app-clinical-calculators-modal [initialTab]="calcTab()" (closed)="showCalcModal.set(false)"></app-clinical-calculators-modal>
       }
       @if (showSharedModal()) {
         <app-shared-schemes-modal (closed)="showSharedModal.set(false)"></app-shared-schemes-modal>
@@ -1171,6 +1176,24 @@ export class DashboardComponent {
   showProfileModal = signal(false);
   showDoseModal = signal(false);
   showCalcModal = signal(false);
+  calcTab = signal('bmi');
+  /** Calculadoras listadas en el menú hamburguesa (móvil). */
+  readonly calcTools: { id: string; label: string; icon: string }[] = [
+    { id: 'bmi', label: 'IMC', icon: 'fa-weight-scale' },
+    { id: 'bsa', label: 'Superficie corporal', icon: 'fa-child-reaching' },
+    { id: 'renal', label: 'Función renal', icon: 'fa-droplet' },
+    { id: 'fluids', label: 'Líquidos de mantenimiento', icon: 'fa-bottle-droplet' },
+    { id: 'glasgow', label: 'Glasgow (coma)', icon: 'fa-brain' },
+    { id: 'cha', label: 'CHA₂DS₂-VASc', icon: 'fa-heart-pulse' },
+    { id: 'preg', label: 'Embarazo (FUM / ecografía)', icon: 'fa-baby' },
+    { id: 'parkland', label: 'Parkland (quemados)', icon: 'fa-fire' },
+    ...SCALES.map((s) => ({ id: s.id, label: s.title, icon: s.icon })),
+  ];
+
+  openCalc(tab: string): void {
+    this.calcTab.set(tab);
+    this.showCalcModal.set(true);
+  }
   showSharedModal = signal(false);
   showToolsMenu = signal(false);
   displayName = computed(() => getDisplayName(this.auth.currentUser()));
