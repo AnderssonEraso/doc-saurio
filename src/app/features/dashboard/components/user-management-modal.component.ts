@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Output, inject, signal, computed } from '@angular/core';
+import { UserAvatarComponent } from '../../../shared/components/user-avatar.component';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
@@ -8,7 +9,7 @@ import { CreateUserModalComponent } from './create-user-modal.component';
 @Component({
   selector: 'app-user-management-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, CreateUserModalComponent],
+  imports: [UserAvatarComponent, CommonModule, FormsModule, CreateUserModalComponent],
   template: `
     <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
@@ -117,11 +118,7 @@ import { CreateUserModalComponent } from './create-user-modal.component';
                   <tr class="hover:bg-slate-50/80 transition" [class.bg-sky-50/30]="user.id === auth.currentUser()?.id">
                     <td class="px-4 py-3 whitespace-nowrap">
                       <div class="flex items-center gap-2.5">
-                        <img
-                          [src]="user.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + user.name"
-                          [alt]="user.name"
-                          class="w-8 h-8 rounded-full object-cover border border-slate-200 shadow-xs"
-                        />
+                        <app-user-avatar [url]="user.avatarUrl" [name]="user.name" class="w-8 h-8 text-base border border-slate-200" />
                         <div>
                           <div class="font-semibold text-slate-800 flex items-center gap-1.5">
                             {{ user.name }}

@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -11,7 +11,8 @@ import { ToastService } from '../../core/services/toast.service';
 import { Category } from '../../core/models/category.model';
 import { Disease } from '../../core/models/disease.model';
 import { Treatment } from '../../core/models/treatment.model';
-import { toHtml } from '../../core/utils/rich-text';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { sanitizeRichHtml, toHtml } from '../../core/utils/rich-text';
 import { Recommendation, RecommendationType } from '../../core/models/recommendation.model';
 import { AiGeneratedDraft } from '../../core/services/ai-assistant.service';
 
@@ -23,6 +24,9 @@ import { AiAssistantModalComponent } from './components/ai-assistant-modal.compo
 import { QuickSearchModalComponent } from './components/quick-search-modal.component';
 import { UserManagementModalComponent } from './components/user-management-modal.component';
 import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.component';
+import { ProfileModalComponent } from './components/profile-modal.component';
+import { UserAvatarComponent } from '../../shared/components/user-avatar.component';
+import { getDisplayName } from '../../core/models/user.model';
 
 @Component({
   selector: 'app-dashboard',
@@ -38,6 +42,8 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
     QuickSearchModalComponent,
     UserManagementModalComponent,
     ConfirmDialogModalComponent,
+    ProfileModalComponent,
+    UserAvatarComponent,
   ],
   template: `
     <div class="min-h-screen bg-slate-50 flex flex-col font-sans selection:bg-teal-500 selection:text-white">
@@ -72,14 +78,18 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
             </div>
 
             <!-- Doctor Profile Card in Drawer -->
-            <div class="my-4 p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-              <img
-                [src]="auth.currentUser()?.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + auth.currentUser()?.name"
-                [alt]="auth.currentUser()?.name"
-                class="w-10 h-10 rounded-full border border-slate-200 object-cover"
+            <div
+              (click)="showProfileModal.set(true); mobileMenuOpen.set(false)"
+              class="my-4 p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3 cursor-pointer hover:bg-slate-100"
+              title="Editar mi perfil"
+            >
+              <app-user-avatar
+                [url]="auth.currentUser()?.avatarUrl"
+                [name]="auth.currentUser()?.name ?? ''"
+                class="w-10 h-10 text-xl border border-slate-200"
               />
               <div class="min-w-0 flex-1">
-                <p class="text-xs font-bold text-slate-900 truncate">{{ auth.currentUser()?.name }}</p>
+                <p class="text-xs font-bold text-slate-900 truncate">{{ displayName() }}</p>
                 <p class="text-[10px] text-slate-500 truncate">{{ auth.currentUser()?.email }}</p>
                 <span
                   class="inline-block mt-0.5 text-[9px] font-semibold uppercase px-2 py-0.5 rounded-full"
@@ -234,11 +244,19 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
 
               <!-- User avatar / Logout -->
               <div class="flex items-center gap-2 pl-2 border-l border-slate-200">
-                <img
-                  [src]="auth.currentUser()?.avatarUrl || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + auth.currentUser()?.name"
-                  [alt]="auth.currentUser()?.name"
-                  class="w-8 h-8 rounded-full border border-slate-200 object-cover"
-                />
+                <button
+                  type="button"
+                  (click)="showProfileModal.set(true)"
+                  class="flex items-center gap-2 rounded-full hover:bg-slate-100 pr-2 cursor-pointer transition"
+                  title="Mi perfil"
+                >
+                  <app-user-avatar
+                    [url]="auth.currentUser()?.avatarUrl"
+                    [name]="auth.currentUser()?.name ?? ''"
+                    class="w-8 h-8 text-base border border-slate-200"
+                  />
+                  <span class="hidden md:inline text-xs font-semibold text-slate-700 max-w-[10rem] truncate">{{ displayName() }}</span>
+                </button>
                 <button
                   type="button"
                   (click)="auth.logout()"
@@ -1006,6 +1024,11 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
         ></app-quick-search-modal>
       }
 
+      <!-- Profile Modal -->
+      @if (showProfileModal()) {
+        <app-profile-modal (closed)="showProfileModal.set(false)"></app-profile-modal>
+      }
+
       <!-- User Management Modal -->
       @if (showUserManagementModal()) {
         <app-user-management-modal
@@ -1032,6 +1055,7 @@ import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.c
 })
 export class DashboardComponent {
   protected readonly auth = inject(AuthService);
+  private readonly sanitizer = inject(DomSanitizer);
   protected readonly medical = inject(MedicalDataService);
   protected readonly clipboard = inject(ClipboardService);
   protected readonly toast = inject(ToastService);
@@ -1089,6 +1113,8 @@ export class DashboardComponent {
 
   showSearchModal = signal(false);
   showUserManagementModal = signal(false);
+  showProfileModal = signal(false);
+  displayName = computed(() => getDisplayName(this.auth.currentUser()));
 
   // Shortcut Ctrl + K listener
   @HostListener('window:keydown', ['$event'])
@@ -1323,8 +1349,9 @@ export class DashboardComponent {
   }
 
   /** Convierte texto plano antiguo o HTML del editor en HTML para mostrar. */
-  rich(value: string | null | undefined): string {
-    return toHtml(value);
+  rich(value: string | null | undefined): SafeHtml {
+    // Se limpia con una lista blanca propia (conserva colores, resaltado y alineación)
+    return this.sanitizer.bypassSecurityTrustHtml(sanitizeRichHtml(toHtml(value)));
   }
 
   copyClinicalNotes(notes: string): void {

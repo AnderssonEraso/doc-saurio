@@ -43,6 +43,9 @@ export type Database = {
           avatar_url: string | null;
           specialty: string | null;
           phone: string | null;
+          gender: 'male' | 'female' | 'unspecified';
+          use_alias: boolean;
+          alias: string | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -55,6 +58,9 @@ export type Database = {
           avatar_url?: string | null;
           specialty?: string | null;
           phone?: string | null;
+          gender?: 'male' | 'female' | 'unspecified';
+          use_alias?: boolean;
+          alias?: string | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -67,6 +73,9 @@ export type Database = {
           avatar_url?: string | null;
           specialty?: string | null;
           phone?: string | null;
+          gender?: 'male' | 'female' | 'unspecified';
+          use_alias?: boolean;
+          alias?: string | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;

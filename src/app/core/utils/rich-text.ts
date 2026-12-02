@@ -8,13 +8,35 @@ const ALLOWED_TAGS = new Set([
   'H1', 'H2', 'H3', 'P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI',
 ]);
 
-const BLOCK_TAGS = new Set(['H1', 'H2', 'H3', 'P', 'DIV', 'UL', 'OL', 'LI']);
+const COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\))$/i;
+
+/** Normaliza un color CSS válido a #rrggbb (o null si no es válido / es transparente). */
+function normalizeColor(value: string): string | null {
+  const v = value.trim().toLowerCase();
+  if (!COLOR_RE.test(v)) return null;
+  if (v.startsWith('#')) {
+    if (v.length === 4) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+    return v.length >= 7 ? v.slice(0, 7) : null;
+  }
+  const m = (v.match(/[\d.]+/g) ?? []).map(Number);
+  if (m.length === 4 && m[3] === 0) return null;
+  return '#' + m.slice(0, 3).map(n => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0')).join('');
+}
+
+const DEFAULT_TEXT_COLORS = new Set(['#000000', '#0f172a', '#1f2937']);
+
+function readStyle(style: string, prop: string): string | null {
+  const m = style.match(new RegExp('(?:^|;)\\s*' + prop + '\\s*:\\s*([^;]+)', 'i'));
+  return m ? m[1].trim() : null;
+}
+
+const BLOCK_TAGS =new Set(['H1', 'H2', 'H3', 'P', 'DIV', 'UL', 'OL', 'LI']);
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function isHtml(value: string): boolean {
-  return /<\/?(h[1-3]|p|div|br|b|strong|i|em|u|ul|ol|li)\b[^>]*>/i.test(value || '');
+  return /<\/?(h[1-3]|p|div|br|b|strong|i|em|u|ul|ol|li|span|font)\b[^>]*>/i.test(value || '');
 }
 
 /** Convierte texto plano antiguo a HTML; si ya es HTML lo devuelve igual. */
@@ -118,14 +140,32 @@ export function sanitizeRichHtml(html: string): string {
       out = clone;
     }
 
-    // Formato inline que Word coloca como estilos
+    // Formato inline que Word / Google Docs / el editor colocan como estilos
     const style = (el.getAttribute('style') || '').toLowerCase();
+    if (out instanceof HTMLElement && ['P', 'DIV', 'H1', 'H2', 'H3', 'LI'].includes(tag)) {
+      const align = readStyle(style, 'text-align');
+      if (align && ['center', 'right', 'justify'].includes(align)) out.style.textAlign = align;
+    }
     const wrap = (n: Node, t: string): Node => {
       const w = document.createElement(t);
       w.appendChild(n);
       return w;
     };
     if (tag === 'SPAN' || tag === 'FONT') {
+      const color = normalizeColor(readStyle(style, 'color') ?? el.getAttribute('color') ?? '');
+      const bg = normalizeColor(readStyle(style, 'background-color') ?? readStyle(style, 'background') ?? '');
+      if (color && !DEFAULT_TEXT_COLORS.has(color)) {
+        const w = document.createElement('span');
+        w.style.color = color;
+        w.appendChild(out);
+        out = w;
+      }
+      if (bg && bg !== '#ffffff') {
+        const w = document.createElement('span');
+        w.style.backgroundColor = bg;
+        w.appendChild(out);
+        out = w;
+      }
       if (/font-weight:\s*(bold|[6-9]00)/.test(style)) out = wrap(out, 'b');
       if (/font-style:\s*italic/.test(style)) out = wrap(out, 'i');
       if (/text-decoration[^;]*underline/.test(style)) out = wrap(out, 'u');

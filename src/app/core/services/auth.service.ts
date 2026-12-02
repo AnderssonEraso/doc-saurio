@@ -1,6 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
-import { User, UserRole } from '../models/user.model';
+import { User, UserRole, UserGender } from '../models/user.model';
+import { Database } from '../models/database.types';
 import { ToastService } from './toast.service';
 import { SupabaseService } from './supabase.service';
 
@@ -26,6 +27,22 @@ export class AuthService {
     private supabase: SupabaseService
   ) {
     this.initAuthListener();
+  }
+
+  private mapProfile(p: Database['public']['Tables']['profiles']['Row']): User {
+    return {
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      role: p.role as UserRole,
+      avatarUrl: p.avatar_url || undefined,
+      specialty: p.specialty || 'Medicina General',
+      phone: p.phone || undefined,
+      gender: (p.gender ?? 'unspecified') as UserGender,
+      useAlias: p.use_alias ?? false,
+      alias: p.alias || undefined,
+      createdAt: p.created_at,
+    };
   }
 
   private loadCachedSession(): User | null {
@@ -83,15 +100,7 @@ export class AuthService {
         .maybeSingle();
 
       if (!error && data) {
-        const user: User = {
-          id: data.id,
-          name: data.name,
-          email: data.email,
-          role: data.role as UserRole,
-          avatarUrl: data.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(data.name)}`,
-          specialty: data.specialty || 'Medicina General',
-          createdAt: data.created_at,
-        };
+        const user = this.mapProfile(data);
         this.persistSession(user);
 
         // Si es admin, cargar la lista de todos los usuarios
@@ -108,7 +117,7 @@ export class AuthService {
         name: emailFallback.split('@')[0] || 'Médico',
         email: emailFallback,
         role: 'doctor',
-        avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(emailFallback)}`,
+        gender: 'unspecified',
         specialty: 'Medicina General',
         createdAt: new Date().toISOString(),
       };
@@ -250,19 +259,183 @@ export class AuthService {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
-        const mappedUsers: User[] = data.map(p => ({
-          id: p.id,
-          name: p.name,
-          email: p.email,
-          role: p.role as UserRole,
-          avatarUrl: p.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.name)}`,
-          specialty: p.specialty || 'Medicina General',
-          createdAt: p.created_at,
-        }));
+        const mappedUsers: User[] = data.map(p => this.mapProfile(p));
         this._users.set(mappedUsers);
       }
     } catch {
       // Ignorar
+    }
+  }
+
+  /**
+   * Actualiza los datos personales del usuario en sesión
+   */
+  async updateProfile(changes: {
+    name: string;
+    specialty: string;
+    phone: string;
+    gender: UserGender;
+    useAlias: boolean;
+    alias: string;
+  }): Promise<boolean> {
+    const current = this._currentUser();
+    if (!current) return false;
+
+    const name = changes.name.trim();
+    if (!name) {
+      this.toast.warning('Nombre requerido', 'El nombre no puede estar vacío');
+      return false;
+    }
+
+    const useAlias = changes.gender === 'unspecified' && changes.useAlias;
+    const alias = useAlias ? changes.alias.trim() || null : null;
+
+    this._isLoading.set(true);
+    try {
+      const { error } = await this.supabase.client
+        .from('profiles')
+        .update({
+          name,
+          specialty: changes.specialty.trim() || 'Medicina General',
+          phone: changes.phone.trim() || null,
+          gender: changes.gender,
+          use_alias: useAlias,
+          alias,
+        })
+        .eq('id', current.id);
+
+      if (error) {
+        this.toast.error('Error', 'No se pudo guardar el perfil: ' + error.message);
+        return false;
+      }
+
+      await this.loadUserProfile(current.id, current.email);
+      this.toast.success('Perfil actualizado', 'Tus datos se guardaron correctamente');
+      return true;
+    } catch (err: unknown) {
+      this.toast.error('Error', err instanceof Error ? err.message : 'Error al guardar el perfil');
+      return false;
+    } finally {
+      this._isLoading.set(false);
+    }
+  }
+
+  /**
+   * Sube una nueva foto de perfil al bucket "avatars" y la guarda en el perfil
+   */
+  async uploadAvatar(file: File): Promise<boolean> {
+    const current = this._currentUser();
+    if (!current) return false;
+
+    const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      this.toast.warning('Formato no válido', 'Usa una imagen PNG, JPG o WEBP');
+      return false;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      this.toast.warning('Imagen muy pesada', 'La foto no puede superar los 2 MB');
+      return false;
+    }
+
+    this._isLoading.set(true);
+    try {
+      const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${current.id}/avatar-${Date.now()}.${ext}`;
+
+      const { error: upError } = await this.supabase.storage
+        .from('avatars')
+        .upload(path, file, { contentType: file.type, upsert: true });
+      if (upError) {
+        this.toast.error('Error al subir foto', upError.message);
+        return false;
+      }
+
+      const { data: pub } = this.supabase.storage.from('avatars').getPublicUrl(path);
+      const { error } = await this.supabase.client
+        .from('profiles')
+        .update({ avatar_url: pub.publicUrl })
+        .eq('id', current.id);
+      if (error) {
+        this.toast.error('Error', 'No se pudo guardar la foto: ' + error.message);
+        return false;
+      }
+
+      // Limpiar fotos anteriores del usuario
+      const { data: files } = await this.supabase.storage.from('avatars').list(current.id);
+      const old = (files ?? []).map(f => `${current.id}/${f.name}`).filter(p => p !== path);
+      if (old.length) await this.supabase.storage.from('avatars').remove(old);
+
+      this.persistSession({ ...current, avatarUrl: pub.publicUrl });
+      this.toast.success('Foto actualizada', 'Tu foto de perfil se cambió correctamente');
+      return true;
+    } catch (err: unknown) {
+      this.toast.error('Error', err instanceof Error ? err.message : 'Error al subir la foto');
+      return false;
+    } finally {
+      this._isLoading.set(false);
+    }
+  }
+
+  /**
+   * Quita la foto de perfil y vuelve al ícono por defecto
+   */
+  async removeAvatar(): Promise<void> {
+    const current = this._currentUser();
+    if (!current?.avatarUrl) return;
+
+    const { error } = await this.supabase.client
+      .from('profiles')
+      .update({ avatar_url: null })
+      .eq('id', current.id);
+    if (error) {
+      this.toast.error('Error', 'No se pudo quitar la foto: ' + error.message);
+      return;
+    }
+
+    const { data: files } = await this.supabase.storage.from('avatars').list(current.id);
+    const all = (files ?? []).map(f => `${current.id}/${f.name}`);
+    if (all.length) await this.supabase.storage.from('avatars').remove(all);
+
+    this.persistSession({ ...current, avatarUrl: undefined });
+    this.toast.info('Foto eliminada', 'Se restauró el ícono por defecto');
+  }
+
+  /**
+   * Cambia la contraseña verificando primero la contraseña actual
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<boolean> {
+    const current = this._currentUser();
+    if (!current) return false;
+
+    if (newPassword.length < 6) {
+      this.toast.warning('Contraseña muy corta', 'La nueva contraseña debe tener al menos 6 caracteres');
+      return false;
+    }
+
+    this._isLoading.set(true);
+    try {
+      const { error: verifyError } = await this.supabase.auth.signInWithPassword({
+        email: current.email,
+        password: currentPassword,
+      });
+      if (verifyError) {
+        this.toast.error('Contraseña incorrecta', 'La contraseña actual no coincide');
+        return false;
+      }
+
+      const { error } = await this.supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        this.toast.error('Error', error.message);
+        return false;
+      }
+
+      this.toast.success('Contraseña actualizada', 'Tu contraseña se cambió correctamente');
+      return true;
+    } catch (err: unknown) {
+      this.toast.error('Error', err instanceof Error ? err.message : 'Error al cambiar la contraseña');
+      return false;
+    } finally {
+      this._isLoading.set(false);
     }
   }
 
