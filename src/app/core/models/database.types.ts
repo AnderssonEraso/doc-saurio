@@ -295,6 +295,75 @@ export type Database = {
           }
         ];
       };
+      shared_schemes: {
+        Row: {
+          id: string;
+          user_id: string;
+          author_name: string;
+          author_specialty: string | null;
+          source_treatment_id: string | null;
+          category_name: string;
+          category_color: string;
+          category_icon: string;
+          disease_name: string;
+          disease_code: string;
+          disease_description: string;
+          disease_severity: string;
+          treatment_name: string;
+          regimen: string;
+          duration: string;
+          clinical_notes: string | null;
+          recommendations: Json;
+          import_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          author_name: string;
+          author_specialty?: string | null;
+          source_treatment_id?: string | null;
+          category_name?: string;
+          category_color?: string;
+          category_icon?: string;
+          disease_name: string;
+          disease_code?: string;
+          disease_description?: string;
+          disease_severity?: string;
+          treatment_name: string;
+          regimen?: string;
+          duration?: string;
+          clinical_notes?: string | null;
+          recommendations?: Json;
+          import_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          author_name?: string;
+          author_specialty?: string | null;
+          source_treatment_id?: string | null;
+          category_name?: string;
+          category_color?: string;
+          category_icon?: string;
+          disease_name?: string;
+          disease_code?: string;
+          disease_description?: string;
+          disease_severity?: string;
+          treatment_name?: string;
+          regimen?: string;
+          duration?: string;
+          clinical_notes?: string | null;
+          recommendations?: Json;
+          import_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       admin_users_view: {
@@ -314,6 +383,10 @@ export type Database = {
       };
     };
     Functions: {
+      increment_scheme_imports: {
+        Args: { scheme_id: string };
+        Returns: undefined;
+      };
       is_admin: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;

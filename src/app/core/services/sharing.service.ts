@@ -1,0 +1,234 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { SupabaseService } from './supabase.service';
+import { AuthService } from './auth.service';
+import { MedicalDataService } from './medical-data.service';
+import { ToastService } from './toast.service';
+import { Disease, DiseaseSeverity } from '../models/disease.model';
+import { Treatment } from '../models/treatment.model';
+import { Recommendation, RecommendationType } from '../models/recommendation.model';
+import { getDisplayName } from '../models/user.model';
+
+export interface SharedRecommendation {
+  type: RecommendationType;
+  title: string;
+  description: string;
+  order: number;
+}
+
+export interface SharedScheme {
+  id: string;
+  userId: string;
+  sourceTreatmentId: string;
+  authorName: string;
+  authorSpecialty: string;
+  categoryName: string;
+  categoryColor: string;
+  categoryIcon: string;
+  diseaseName: string;
+  diseaseCode: string;
+  diseaseDescription: string;
+  diseaseSeverity: DiseaseSeverity;
+  treatmentName: string;
+  regimen: string;
+  duration: string;
+  clinicalNotes: string;
+  recommendations: SharedRecommendation[];
+  importCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class SharingService {
+  private readonly supabase = inject(SupabaseService);
+  private readonly auth = inject(AuthService);
+  private readonly medical = inject(MedicalDataService);
+  private readonly toast = inject(ToastService);
+
+  readonly schemes = signal<SharedScheme[]>([]);
+  readonly isLoading = signal(false);
+
+  async load(): Promise<void> {
+    this.isLoading.set(true);
+    try {
+      const { data, error } = await this.supabase.client
+        .from('shared_schemes')
+        .select('*')
+        .order('updated_at', { ascending: false });
+      if (error) {
+        this.toast.error('Error', 'No se pudo cargar la biblioteca compartida: ' + error.message);
+        return;
+      }
+      this.schemes.set((data ?? []).map(r => ({
+        id: r.id,
+        userId: r.user_id,
+        sourceTreatmentId: r.source_treatment_id ?? '',
+        authorName: r.author_name,
+        authorSpecialty: r.author_specialty ?? '',
+        categoryName: r.category_name,
+        categoryColor: r.category_color,
+        categoryIcon: r.category_icon,
+        diseaseName: r.disease_name,
+        diseaseCode: r.disease_code,
+        diseaseDescription: r.disease_description,
+        diseaseSeverity: (r.disease_severity as DiseaseSeverity) || 'moderate',
+        treatmentName: r.treatment_name,
+        regimen: r.regimen,
+        duration: r.duration,
+        clinicalNotes: r.clinical_notes ?? '',
+        recommendations: Array.isArray(r.recommendations) ? (r.recommendations as unknown as SharedRecommendation[]) : [],
+        importCount: r.import_count,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      })));
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  /** ¿Ya compartí este tratamiento? */
+  isShared(treatmentId: string): boolean {
+    const me = this.auth.currentUser()?.id;
+    return this.schemes().some(s => s.userId === me && s.sourceTreatmentId === treatmentId);
+  }
+
+  /** Publica (o actualiza) una copia del esquema para los colegas. */
+  async share(disease: Disease, treatment: Treatment, recs: Recommendation[]): Promise<boolean> {
+    const user = this.auth.currentUser();
+    if (!user) return false;
+
+    const category = this.medical.categories().find(c => c.id === disease.categoryId);
+    const row = {
+      author_name: getDisplayName(user),
+      author_specialty: user.specialty ?? null,
+      source_treatment_id: treatment.id,
+      category_name: category?.name ?? 'General',
+      category_color: category?.color ?? '#0d9488',
+      category_icon: category?.icon ?? 'fa-folder',
+      disease_name: disease.name,
+      disease_code: disease.code,
+      disease_description: disease.description,
+      disease_severity: disease.severity,
+      treatment_name: treatment.name,
+      regimen: treatment.regimen,
+      duration: treatment.duration,
+      clinical_notes: treatment.clinicalNotes ?? null,
+      recommendations: recs
+        .slice()
+        .sort((a, b) => a.order - b.order)
+        .map((r, i) => ({ type: r.type, title: r.title, description: r.description, order: i + 1 })),
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await this.supabase.client
+      .from('shared_schemes')
+      .upsert({ ...row, user_id: user.id }, { onConflict: 'user_id,source_treatment_id' });
+
+    if (error) {
+      this.toast.error('No se pudo compartir', error.message);
+      return false;
+    }
+    this.toast.success('Esquema compartido', 'Tus colegas ya pueden verlo e importarlo');
+    await this.load();
+    return true;
+  }
+
+  async unshare(id: string): Promise<void> {
+    const { error } = await this.supabase.client.from('shared_schemes').delete().eq('id', id);
+    if (error) {
+      this.toast.error('Error', 'No se pudo retirar el esquema: ' + error.message);
+      return;
+    }
+    this.schemes.update(list => list.filter(s => s.id !== id));
+    this.toast.info('Esquema retirado', 'Ya no está visible para tus colegas');
+  }
+
+  /** Copia un esquema compartido a la cuenta del usuario actual. */
+  async importScheme(s: SharedScheme): Promise<boolean> {
+    const user = this.auth.currentUser();
+    if (!user) return false;
+    const client = this.supabase.client;
+    const stamp = Date.now();
+
+    try {
+      // 1) Especialidad: reutiliza la del mismo nombre o la crea
+      let categoryId = this.medical.categories().find(
+        c => c.name.trim().toLowerCase() === s.categoryName.trim().toLowerCase()
+      )?.id;
+      if (!categoryId) {
+        categoryId = `cat-${stamp}`;
+        const { error } = await client.from('categories').insert({
+          id: categoryId,
+          user_id: user.id,
+          name: s.categoryName,
+          description: '',
+          color: s.categoryColor,
+          icon: s.categoryIcon,
+        });
+        if (error) throw new Error(error.message);
+      }
+
+      // 2) Patología: reutiliza una con el mismo código y nombre
+      let diseaseId = this.medical.diseases().find(
+        d => d.code.trim().toLowerCase() === s.diseaseCode.trim().toLowerCase() &&
+             d.name.trim().toLowerCase() === s.diseaseName.trim().toLowerCase()
+      )?.id;
+      if (!diseaseId) {
+        diseaseId = `dis-${stamp}`;
+        const { error } = await client.from('diseases').insert({
+          id: diseaseId,
+          user_id: user.id,
+          category_id: categoryId,
+          name: s.diseaseName,
+          code: s.diseaseCode,
+          description: s.diseaseDescription,
+          severity: s.diseaseSeverity,
+        });
+        if (error) throw new Error(error.message);
+      }
+
+      // 3) Tratamiento (evita nombres repetidos en la misma patología)
+      const sameName = this.medical.treatments().some(
+        t => t.diseaseId === diseaseId && t.name.trim().toLowerCase() === s.treatmentName.trim().toLowerCase()
+      );
+      const treatmentId = `treat-${stamp}`;
+      const { error: tErr } = await client.from('treatments').insert({
+        id: treatmentId,
+        user_id: user.id,
+        disease_id: diseaseId,
+        name: sameName ? `${s.treatmentName} (importado)` : s.treatmentName,
+        regimen: s.regimen,
+        duration: s.duration,
+        clinical_notes: s.clinicalNotes || null,
+      });
+      if (tErr) throw new Error(tErr.message);
+
+      // 4) Recomendaciones
+      if (s.recommendations.length) {
+        const { error: rErr } = await client.from('recommendations').insert(
+          s.recommendations.map((r, i) => ({
+            id: `rec-${stamp}-${i}`,
+            user_id: user.id,
+            treatment_id: treatmentId,
+            type: r.type,
+            title: r.title,
+            description: r.description,
+            order: r.order ?? i + 1,
+          }))
+        );
+        if (rErr) throw new Error(rErr.message);
+      }
+
+      await client.rpc('increment_scheme_imports', { scheme_id: s.id });
+      await this.medical.loadMedicalData();
+      this.medical.selectDisease(diseaseId);
+      this.medical.selectTreatment(treatmentId);
+      this.toast.success('Esquema importado', `"${s.diseaseName}" se agregó a tu biblioteca`);
+      this.load();
+      return true;
+    } catch (err: unknown) {
+      this.toast.error('Error al importar', err instanceof Error ? err.message : 'Error desconocido');
+      return false;
+    }
+  }
+}

@@ -25,6 +25,9 @@ import { QuickSearchModalComponent } from './components/quick-search-modal.compo
 import { UserManagementModalComponent } from './components/user-management-modal.component';
 import { ConfirmDialogModalComponent } from './components/confirm-dialog-modal.component';
 import { ProfileModalComponent } from './components/profile-modal.component';
+import { DoseCalculatorModalComponent } from './components/dose-calculator-modal.component';
+import { ClinicalCalculatorsModalComponent } from './components/clinical-calculators-modal.component';
+import { SharedSchemesModalComponent } from './components/shared-schemes-modal.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar.component';
 import { getDisplayName } from '../../core/models/user.model';
 
@@ -43,6 +46,9 @@ import { getDisplayName } from '../../core/models/user.model';
     UserManagementModalComponent,
     ConfirmDialogModalComponent,
     ProfileModalComponent,
+    DoseCalculatorModalComponent,
+    ClinicalCalculatorsModalComponent,
+    SharedSchemesModalComponent,
     UserAvatarComponent,
   ],
   template: `
@@ -138,6 +144,17 @@ import { getDisplayName } from '../../core/models/user.model';
                 <span>Buscar (Ctrl + K)</span>
               </button>
 
+              <p class="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Herramientas</p>
+              <button type="button" (click)="showDoseModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                <i class="fa-solid fa-syringe text-sky-600 w-5"></i><span>Calculadora de dosis</span>
+              </button>
+              <button type="button" (click)="showCalcModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                <i class="fa-solid fa-calculator text-teal-600 w-5"></i><span>Calculadoras clínicas</span>
+              </button>
+              <button type="button" (click)="showSharedModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                <i class="fa-solid fa-people-arrows text-violet-600 w-5"></i><span>Esquemas compartidos</span>
+              </button>
+
               @if (auth.isAdmin()) {
                 <button
                   type="button"
@@ -228,6 +245,34 @@ import { getDisplayName } from '../../core/models/user.model';
               >
                 <i class="fa-solid fa-magnifying-glass text-base"></i>
               </button>
+
+              <!-- Herramientas -->
+              <div class="relative">
+                <button
+                  type="button"
+                  (click)="showToolsMenu.set(!showToolsMenu())"
+                  class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-lg text-xs font-semibold transition cursor-pointer"
+                  title="Herramientas clínicas"
+                >
+                  <i class="fa-solid fa-toolbox"></i>
+                  <span class="hidden md:inline">Herramientas</span>
+                  <i class="fa-solid fa-caret-down text-[10px]"></i>
+                </button>
+                @if (showToolsMenu()) {
+                  <div class="fixed inset-0 z-40" (click)="showToolsMenu.set(false)"></div>
+                  <div class="absolute right-0 mt-2 w-60 z-50 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5">
+                    <button type="button" (click)="showDoseModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
+                      <i class="fa-solid fa-syringe text-sky-600 w-4"></i><span>Calculadora de dosis</span>
+                    </button>
+                    <button type="button" (click)="showCalcModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
+                      <i class="fa-solid fa-calculator text-teal-600 w-4"></i><span>Calculadoras clínicas</span>
+                    </button>
+                    <button type="button" (click)="showSharedModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
+                      <i class="fa-solid fa-people-arrows text-violet-600 w-4"></i><span>Esquemas compartidos</span>
+                    </button>
+                  </div>
+                }
+              </div>
 
               <!-- Admin Users Panel (Only visible for real administrators) -->
               @if (auth.isAdmin()) {
@@ -1029,6 +1074,16 @@ import { getDisplayName } from '../../core/models/user.model';
         <app-profile-modal (closed)="showProfileModal.set(false)"></app-profile-modal>
       }
 
+      @if (showDoseModal()) {
+        <app-dose-calculator-modal (closed)="showDoseModal.set(false)"></app-dose-calculator-modal>
+      }
+      @if (showCalcModal()) {
+        <app-clinical-calculators-modal (closed)="showCalcModal.set(false)"></app-clinical-calculators-modal>
+      }
+      @if (showSharedModal()) {
+        <app-shared-schemes-modal (closed)="showSharedModal.set(false)"></app-shared-schemes-modal>
+      }
+
       <!-- User Management Modal -->
       @if (showUserManagementModal()) {
         <app-user-management-modal
@@ -1114,6 +1169,10 @@ export class DashboardComponent {
   showSearchModal = signal(false);
   showUserManagementModal = signal(false);
   showProfileModal = signal(false);
+  showDoseModal = signal(false);
+  showCalcModal = signal(false);
+  showSharedModal = signal(false);
+  showToolsMenu = signal(false);
   displayName = computed(() => getDisplayName(this.auth.currentUser()));
 
   // Shortcut Ctrl + K listener
