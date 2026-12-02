@@ -11,10 +11,10 @@ import { hasText, toHtml } from '../../../core/utils/rich-text';
   imports: [CommonModule, FormsModule, RichTextEditorComponent],
   template: `
     <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden transform transition-all">
+      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh] transform transition-all">
         
         <!-- Header -->
-        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
           <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-sm">
               <i class="fa-solid fa-file-prescription"></i>
@@ -36,7 +36,8 @@ import { hasText, toHtml } from '../../../core/utils/rich-text';
         </div>
 
         <!-- Form -->
-        <form (submit)="onSubmit($event)" class="p-6 space-y-4">
+        <form (submit)="onSubmit($event)" class="flex flex-col min-h-0 flex-1">
+          <div class="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
           <div class="grid grid-cols-3 gap-3">
             <div class="col-span-2">
               <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Esquema</label>
@@ -95,7 +96,9 @@ import { hasText, toHtml } from '../../../core/utils/rich-text';
             ></app-rich-text-editor>
           </div>
 
-          <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+          </div>
+
+          <div class="px-6 py-3 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0 bg-white">
             <button
               type="button"
               (click)="close.emit()"

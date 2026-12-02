@@ -73,6 +73,7 @@ import { sanitizeRichHtml, toHtml } from '../../core/utils/rich-text';
         contenteditable="true"
         class="rich-content rich-editor px-3 py-2 text-sm text-slate-800 outline-none overflow-y-auto"
         [style.min-height.px]="minHeight"
+        [style.max-height]="maxHeight"
         [attr.data-placeholder]="placeholder"
         (input)="onInput()"
         (blur)="onInput()"
@@ -114,6 +115,7 @@ export class RichTextEditorComponent implements AfterViewInit, OnChanges {
   @Input() value = '';
   @Input() placeholder = '';
   @Input() minHeight = 120;
+  @Input() maxHeight = '45vh';
   @Output() valueChange = new EventEmitter<string>();
 
   @ViewChild('editor', { static: true }) editor!: ElementRef<HTMLDivElement>;
