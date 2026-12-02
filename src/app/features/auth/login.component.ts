@@ -46,7 +46,7 @@ import { ToastService } from '../../core/services/toast.service';
                   [(ngModel)]="email"
                   name="email"
                   required
-                  placeholder="docsaurio.com"
+                  placeholder="example@docsaurio.com"
                   class="block w-full pl-10 pr-3 py-2.5 text-base sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-slate-50/50 hover:bg-white transition"
                 />
               </div>

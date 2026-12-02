@@ -377,6 +377,32 @@ export class AuthService {
   }
 
   /**
+   * Elige un avatar de la galería (no sube archivos; guarda la ruta del avatar)
+   */
+  async selectPresetAvatar(url: string): Promise<boolean> {
+    const current = this._currentUser();
+    if (!current) return false;
+
+    const { error } = await this.supabase.client
+      .from('profiles')
+      .update({ avatar_url: url })
+      .eq('id', current.id);
+    if (error) {
+      this.toast.error('Error', 'No se pudo guardar el avatar: ' + error.message);
+      return false;
+    }
+
+    // Si había una foto subida, se elimina del almacenamiento
+    const { data: files } = await this.supabase.storage.from('avatars').list(current.id);
+    const old = (files ?? []).map(f => `${current.id}/${f.name}`);
+    if (old.length) await this.supabase.storage.from('avatars').remove(old);
+
+    this.persistSession({ ...current, avatarUrl: url });
+    this.toast.success('Avatar actualizado', 'Tu avatar se cambió correctamente');
+    return true;
+  }
+
+  /**
    * Quita la foto de perfil y vuelve al ícono por defecto
    */
   async removeAvatar(): Promise<void> {

@@ -1,4 +1,5 @@
-import { Component, inject, output } from '@angular/core';
+import { AVATAR_CATEGORIES } from '../../../core/data/avatars';
+import { Component, inject, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
@@ -53,11 +54,10 @@ import { UserAvatarComponent } from '../../../shared/components/user-avatar.comp
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  (click)="fileInput.click()"
-                  [disabled]="auth.isLoading()"
-                  class="px-3 py-1.5 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg disabled:opacity-60 cursor-pointer"
+                  (click)="showPicker.set(!showPicker())"
+                  class="px-3 py-1.5 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg cursor-pointer"
                 >
-                  <i class="fa-solid fa-camera mr-1"></i>Cambiar foto
+                  <i class="fa-solid fa-images mr-1"></i>{{ showPicker() ? 'Cerrar galería' : 'Cambiar avatar' }}
                 </button>
                 @if (auth.currentUser()?.avatarUrl) {
                   <button
@@ -73,6 +73,53 @@ import { UserAvatarComponent } from '../../../shared/components/user-avatar.comp
               <input #fileInput type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="onFileSelected($event)" />
             </div>
           </div>
+
+          <!-- Galería de avatares (estilo Netflix) -->
+          @if (showPicker()) {
+            <div class="rounded-2xl bg-slate-900 p-4 -mx-1 space-y-4">
+              <div>
+                <p class="text-white font-bold text-sm">Elige tu avatar</p>
+                <p class="text-slate-400 text-[11px]">Escoge uno de la galería o sube tu propia foto</p>
+              </div>
+
+              <div>
+                <p class="text-slate-200 text-xs font-bold mb-2">Tu foto</p>
+                <button
+                  type="button"
+                  (click)="fileInput.click()"
+                  [disabled]="auth.isLoading()"
+                  class="avatar-tile upload"
+                  title="Subir una imagen desde tu equipo"
+                >
+                  <span class="w-full h-full flex flex-col items-center justify-center gap-1 text-slate-300">
+                    <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                    <span class="text-[10px] font-semibold leading-tight">Subir<br />foto</span>
+                  </span>
+                </button>
+                <span class="text-[10px] text-slate-500 ml-3 align-middle">PNG, JPG o WEBP · máx. 2 MB</span>
+              </div>
+
+              @for (cat of categories; track cat.title) {
+                <div>
+                  <p class="text-slate-200 text-xs font-bold mb-2">{{ cat.title }}</p>
+                  <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                    @for (av of cat.avatars; track av.id) {
+                      <button
+                        type="button"
+                        (click)="pickAvatar(av.url)"
+                        [disabled]="auth.isLoading()"
+                        [class.selected]="auth.currentUser()?.avatarUrl === av.url"
+                        class="avatar-tile"
+                        [title]="av.label"
+                      >
+                        <img [src]="av.url" [alt]="av.label" class="w-full h-full object-cover" draggable="false" />
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
 
           <!-- Datos personales -->
           <form class="space-y-4" (submit)="saveProfile($event)">
@@ -169,6 +216,22 @@ import { UserAvatarComponent } from '../../../shared/components/user-avatar.comp
       </div>
     </div>
   `,
+  styles: [`
+    .avatar-tile {
+      flex: 0 0 auto;
+      width: 4.5rem;
+      height: 4.5rem;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      border: 3px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .avatar-tile:hover:not(:disabled) { transform: scale(1.08); border-color: #cbd5e1; }
+    .avatar-tile.selected { border-color: #fff; box-shadow: 0 0 0 2px #14b8a6; }
+    .avatar-tile.upload { border: 2px dashed #64748b; background: #1e293b; vertical-align: middle; }
+    .avatar-tile:disabled { opacity: 0.5; cursor: wait; }
+  `],
 })
 export class ProfileModalComponent {
   readonly auth = inject(AuthService);
@@ -194,6 +257,14 @@ export class ProfileModalComponent {
   })();
 
   pwd = { current: '', next: '', confirm: '' };
+
+  readonly categories = AVATAR_CATEGORIES;
+  readonly showPicker = signal(false);
+
+  async pickAvatar(url: string): Promise<void> {
+    if (this.auth.currentUser()?.avatarUrl === url) return;
+    await this.auth.selectPresetAvatar(url);
+  }
 
   previewName(): string {
     return getDisplayName(this.form);

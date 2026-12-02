@@ -5,9 +5,6 @@ import { Recommendation } from '../models/recommendation.model';
 import { ToastService } from './toast.service';
 import { hasText, toHtml, toPlainText } from '../utils/rich-text';
 
-const escapeHtml = (s: string): string =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 @Injectable({
   providedIn: 'root',
 })
@@ -81,16 +78,12 @@ export class ClipboardService {
   }
 
   private recommendationHtml(r: Recommendation): string {
-    const title = (r.title || '').trim();
-    const desc = toHtml(r.description);
-    return `${title ? `<h2>${escapeHtml(title)}</h2>` : ''}${desc}`;
+    // Solo el texto de la recomendación, sin el título de la pauta
+    return hasText(r.description) ? toHtml(r.description) : '';
   }
 
   private recommendationPlain(r: Recommendation): string {
-    const title = (r.title || '').trim();
-    const desc = toPlainText(r.description);
-    if (title && desc) return title + '\n' + desc;
-    return title || desc;
+    return toPlainText(r.description);
   }
 
   /**

@@ -115,6 +115,7 @@ export function hasText(value: string | null | undefined): boolean {
  */
 export function sanitizeRichHtml(html: string): string {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const rules = parseStyleRules(doc);
 
   const clean = (node: Node): Node | DocumentFragment | null => {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -124,13 +125,16 @@ export function sanitizeRichHtml(html: string): string {
 
     const el = node as HTMLElement;
     const tag = el.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'LINK') return null;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'LINK' || tag === 'XML') return null;
 
     const frag = document.createDocumentFragment();
     el.childNodes.forEach(c => {
       const cleaned = clean(c);
       if (cleaned) frag.appendChild(cleaned);
     });
+
+    const isBlock = ['P', 'DIV', 'H1', 'H2', 'H3', 'LI'].includes(tag);
+    const style = effectiveStyle(el, rules);
 
     let out: Node = frag;
     if (ALLOWED_TAGS.has(tag)) {
@@ -140,35 +144,43 @@ export function sanitizeRichHtml(html: string): string {
       out = clone;
     }
 
-    // Formato inline que Word / Google Docs / el editor colocan como estilos
-    const style = (el.getAttribute('style') || '').toLowerCase();
-    if (out instanceof HTMLElement && ['P', 'DIV', 'H1', 'H2', 'H3', 'LI'].includes(tag)) {
-      const align = readStyle(style, 'text-align');
-      if (align && ['center', 'right', 'justify'].includes(align)) out.style.textAlign = align;
-    }
-    const wrap = (n: Node, t: string): Node => {
+    const wrap = (n: Node, t: string): HTMLElement => {
       const w = document.createElement(t);
       w.appendChild(n);
       return w;
     };
-    if (tag === 'SPAN' || tag === 'FONT') {
-      const color = normalizeColor(readStyle(style, 'color') ?? el.getAttribute('color') ?? '');
-      const bg = normalizeColor(readStyle(style, 'background-color') ?? readStyle(style, 'background') ?? '');
-      if (color && !DEFAULT_TEXT_COLORS.has(color)) {
-        const w = document.createElement('span');
-        w.style.color = color;
-        w.appendChild(out);
+
+    // Tipografía de Word / Google Docs: fuente, tamaño y color
+    const family = cleanFontFamily(style['font-family']);
+    const size = cleanFontSize(style['font-size']);
+    const color = normalizeColor(style['color'] ?? el.getAttribute('color') ?? '');
+    const bg = normalizeColor(style['background-color'] ?? style['background'] ?? '');
+    const bold = /^(bold|[6-9]00)$/.test(style['font-weight'] ?? '');
+    const italic = /italic/.test(style['font-style'] ?? '');
+    const underline = /underline/.test(style['text-decoration'] ?? style['text-decoration-line'] ?? '');
+
+    if (out instanceof HTMLElement && isBlock) {
+      const align = style['text-align'];
+      if (align && ['center', 'right', 'justify'].includes(align)) out.style.textAlign = align;
+      if (family) out.style.fontFamily = family;
+      if (size) out.style.fontSize = size;
+      if (color && !DEFAULT_TEXT_COLORS.has(color)) out.style.color = color;
+      // Negrita/cursiva/subrayado de bloque (p. ej. títulos de Word) → se aplican al contenido
+      if (bold && !['H1', 'H2', 'H3'].includes(tag)) out.style.fontWeight = '700';
+      if (italic) out.style.fontStyle = 'italic';
+      if (underline) out.style.textDecoration = 'underline';
+    } else if (tag === 'SPAN' || tag === 'FONT') {
+      if (family || size || (color && !DEFAULT_TEXT_COLORS.has(color)) || (bg && bg !== '#ffffff')) {
+        const w = wrap(out, 'span');
+        if (family) w.style.fontFamily = family;
+        if (size) w.style.fontSize = size;
+        if (color && !DEFAULT_TEXT_COLORS.has(color)) w.style.color = color;
+        if (bg && bg !== '#ffffff') w.style.backgroundColor = bg;
         out = w;
       }
-      if (bg && bg !== '#ffffff') {
-        const w = document.createElement('span');
-        w.style.backgroundColor = bg;
-        w.appendChild(out);
-        out = w;
-      }
-      if (/font-weight:\s*(bold|[6-9]00)/.test(style)) out = wrap(out, 'b');
-      if (/font-style:\s*italic/.test(style)) out = wrap(out, 'i');
-      if (/text-decoration[^;]*underline/.test(style)) out = wrap(out, 'u');
+      if (bold) out = wrap(out, 'b');
+      if (italic) out = wrap(out, 'i');
+      if (underline) out = wrap(out, 'u');
     }
     return out;
   };
@@ -179,4 +191,68 @@ export function sanitizeRichHtml(html: string): string {
     if (cleaned) container.appendChild(cleaned);
   });
   return container.innerHTML;
+}
+
+type StyleMap = Record<string, string>;
+
+function parseDeclarations(text: string): StyleMap {
+  const out: StyleMap = {};
+  text.split(';').forEach(d => {
+    const i = d.indexOf(':');
+    if (i > 0) out[d.slice(0, i).trim().toLowerCase()] = d.slice(i + 1).trim().toLowerCase();
+  });
+  return out;
+}
+
+/** Lee las reglas <style> del HTML pegado (Word las usa con clases MsoNormal, MsoTitle, etc.). */
+function parseStyleRules(doc: Document): { selector: string; decl: StyleMap }[] {
+  const rules: { selector: string; decl: StyleMap }[] = [];
+  doc.querySelectorAll('style').forEach(st => {
+    const css = (st.textContent || '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--|-->/g, '');
+    const re = /([^{}@]+)\{([^{}]*)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(css))) {
+      const decl = parseDeclarations(m[2]);
+      m[1].split(',').forEach(sel => {
+        const selector = sel.trim().toLowerCase();
+        // Solo selectores simples: tag, .clase, tag.clase
+        if (/^[a-z0-9]*(\.[a-z0-9_-]+)?$/.test(selector) && selector) rules.push({ selector, decl });
+      });
+    }
+  });
+  return rules;
+}
+
+/** Estilo efectivo: reglas por etiqueta < por clase < estilo inline. */
+function effectiveStyle(el: HTMLElement, rules: { selector: string; decl: StyleMap }[]): StyleMap {
+  const tag = el.tagName.toLowerCase();
+  const classes = (el.getAttribute('class') || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const merged: StyleMap = {};
+  const apply = (pred: (s: string) => boolean) =>
+    rules.forEach(r => {
+      if (pred(r.selector)) Object.assign(merged, r.decl);
+    });
+  apply(s => s === tag);
+  apply(s => classes.some(c => s === '.' + c));
+  apply(s => classes.some(c => s === tag + '.' + c));
+  Object.assign(merged, parseDeclarations(el.getAttribute('style') || ''));
+  return merged;
+}
+
+function cleanFontFamily(value: string | undefined): string | null {
+  if (!value) return null;
+  const first = value.split(',').slice(0, 3).join(',').replace(/["']/g, '').trim();
+  if (!/^[\w\s,.-]+$/.test(first) || /^(inherit|initial|unset)/.test(first)) return null;
+  // Se conserva una pila razonable con respaldo genérico
+  return `${first.split(',')[0].trim()}, sans-serif`;
+}
+
+function cleanFontSize(value: string | undefined): string | null {
+  if (!value) return null;
+  const m = value.match(/^(\d+(?:\.\d+)?)(pt|px)$/);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  const px = m[2] === 'pt' ? n * (96 / 72) : n;
+  if (px < 8 || px > 48) return null;
+  return `${Math.round(px * 10) / 10}px`;
 }
