@@ -950,7 +950,7 @@ import { getDisplayName } from '../../core/models/user.model';
             <img src="docsaurio-logo.png" alt="DocSaurio" class="w-7 h-7 object-contain" />
             <span class="font-bold text-slate-800 tracking-tight">DocSaurio</span>
             <span class="text-slate-300">•</span>
-            <span>Notas Clínicas & Herramientas</span>
+            <span>Notas Clínicas & Herramientas Médicas</span>
           </div>
           <div class="flex items-center gap-1.5 text-slate-600">
             <span>Created by</span>

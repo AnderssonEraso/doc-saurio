@@ -25,7 +25,7 @@ import { ToastService } from '../../core/services/toast.service';
           <span class="text-lg sm:text-xl">🩺</span>
         </h2>
         <p class="mt-1 sm:mt-2 text-xs sm:text-sm text-slate-600 font-medium">
-          Notas Clínicas & Herramientas
+          Notas Clínicas & Herramientas Médicas
         </p>
       </div>
 
