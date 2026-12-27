@@ -28,6 +28,8 @@ import { DoseCalculatorModalComponent } from './components/dose-calculator-modal
 import { ClinicalCalculatorsModalComponent } from './components/clinical-calculators-modal.component';
 import { SCALES } from '../../core/utils/clinical-scales';
 import { SharedSchemesModalComponent } from './components/shared-schemes-modal.component';
+import { FriendsModalComponent } from './components/friends-modal.component';
+import { FriendsService } from '../../core/services/friends.service';
 import { UserAvatarComponent } from '../../shared/components/user-avatar.component';
 import { getDisplayName } from '../../core/models/user.model';
 
@@ -50,6 +52,7 @@ import { getDisplayName } from '../../core/models/user.model';
     DoseCalculatorModalComponent,
     ClinicalCalculatorsModalComponent,
     SharedSchemesModalComponent,
+    FriendsModalComponent,
     UserAvatarComponent,
   ],
   template: `
@@ -159,6 +162,10 @@ import { getDisplayName } from '../../core/models/user.model';
               <button type="button" (click)="showSharedModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
                 <i class="fa-solid fa-people-arrows text-violet-600 w-5"></i><span>Esquemas compartidos</span>
               </button>
+              <button type="button" (click)="showFriendsModal.set(true); mobileMenuOpen.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                <i class="fa-solid fa-user-group text-fuchsia-600 w-5"></i><span>Amigos</span>
+                @if (friends.received().length) { <span class="ml-auto min-w-5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold text-center">{{ friends.received().length }}</span> }
+              </button>
 
               @if (auth.isAdmin()) {
                 <button
@@ -261,6 +268,7 @@ import { getDisplayName } from '../../core/models/user.model';
                 >
                   <i class="fa-solid fa-toolbox"></i>
                   <span class="hidden md:inline">Herramientas</span>
+                  @if (friends.received().length) { <span class="w-2 h-2 rounded-full bg-rose-600" title="Tienes solicitudes de amistad"></span> }
                   <i class="fa-solid fa-caret-down text-[10px]"></i>
                 </button>
                 @if (showToolsMenu()) {
@@ -274,6 +282,10 @@ import { getDisplayName } from '../../core/models/user.model';
                     </button>
                     <button type="button" (click)="showSharedModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
                       <i class="fa-solid fa-people-arrows text-violet-600 w-4"></i><span>Esquemas compartidos</span>
+                    </button>
+                    <button type="button" (click)="showFriendsModal.set(true); showToolsMenu.set(false)" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer text-left">
+                      <i class="fa-solid fa-user-group text-fuchsia-600 w-4"></i><span>Amigos</span>
+                      @if (friends.received().length) { <span class="ml-auto min-w-5 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold text-center">{{ friends.received().length }}</span> }
                     </button>
                   </div>
                 }
@@ -1086,7 +1098,10 @@ import { getDisplayName } from '../../core/models/user.model';
         <app-clinical-calculators-modal [initialTab]="calcTab()" (closed)="showCalcModal.set(false)"></app-clinical-calculators-modal>
       }
       @if (showSharedModal()) {
-        <app-shared-schemes-modal (closed)="showSharedModal.set(false)"></app-shared-schemes-modal>
+        <app-shared-schemes-modal (closed)="showSharedModal.set(false)" (openFriends)="showSharedModal.set(false); showFriendsModal.set(true)"></app-shared-schemes-modal>
+      }
+      @if (showFriendsModal()) {
+        <app-friends-modal (closed)="showFriendsModal.set(false)"></app-friends-modal>
       }
 
       <!-- User Management Modal -->
@@ -1118,7 +1133,13 @@ export class DashboardComponent {
   protected readonly medical = inject(MedicalDataService);
   protected readonly clipboard = inject(ClipboardService);
   protected readonly toast = inject(ToastService);
+  protected readonly friends = inject(FriendsService);
   private readonly router = inject(Router);
+
+  constructor() {
+    // Para avisar de solicitudes de amistad pendientes
+    this.friends.load();
+  }
 
   // Responsive mobile navigation tab ('list' = Patologías, 'detail' = Tratamiento)
   mobileTab = signal<'list' | 'detail'>('list');
@@ -1194,6 +1215,7 @@ export class DashboardComponent {
     this.showCalcModal.set(true);
   }
   showSharedModal = signal(false);
+  showFriendsModal = signal(false);
   showToolsMenu = signal(false);
   displayName = computed(() => getDisplayName(this.auth.currentUser()));
 

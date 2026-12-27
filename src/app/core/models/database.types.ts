@@ -295,6 +295,19 @@ export type Database = {
           }
         ];
       };
+      friendships: {
+        Row: {
+          id: string;
+          requester_id: string;
+          addressee_id: string;
+          status: 'pending' | 'accepted';
+          created_at: string;
+          responded_at: string | null;
+        };
+        Insert: { requester_id?: string; addressee_id: string };
+        Update: { status?: 'accepted' };
+        Relationships: [];
+      };
       shared_schemes: {
         Row: {
           id: string;
@@ -383,6 +396,22 @@ export type Database = {
       };
     };
     Functions: {
+      is_friend: {
+        Args: { other_user_id: string };
+        Returns: boolean;
+      };
+      search_colleagues: {
+        Args: { search_text: string };
+        Returns: {
+          id: string;
+          name: string;
+          specialty: string | null;
+          avatar_url: string | null;
+          gender: string | null;
+          use_alias: boolean | null;
+          alias: string | null;
+        }[];
+      };
       increment_scheme_imports: {
         Args: { scheme_id: string };
         Returns: undefined;

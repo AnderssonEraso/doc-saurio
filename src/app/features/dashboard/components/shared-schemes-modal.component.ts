@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { SharedScheme, SharingService } from '../../../core/services/sharing.service';
 import { MedicalDataService } from '../../../core/services/medical-data.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { FriendsService } from '../../../core/services/friends.service';
 import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
 
 @Component({
@@ -18,7 +19,7 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
             <div class="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center shrink-0"><i class="fa-solid fa-people-arrows text-white text-sm"></i></div>
             <div class="min-w-0">
               <h2 class="text-white font-bold text-base">Esquemas compartidos</h2>
-              <p class="text-violet-100 text-xs truncate">Biblioteca de colegas: importa a tu cuenta lo que te sirva</p>
+              <p class="text-violet-100 text-xs truncate">Los tuyos y los de tus amigos: importa a tu cuenta lo que te sirva</p>
             </div>
           </div>
           <button type="button" (click)="closed.emit()" class="text-white/80 hover:text-white hover:bg-white/20 rounded-full w-8 h-8 shrink-0 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
@@ -34,12 +35,15 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
                 <span class="truncate">{{ medical.activeTreatment()!.name }}</span>
               </p>
               <button type="button" (click)="shareActive()" [disabled]="busy()" class="px-3 py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-lg disabled:opacity-60 cursor-pointer shrink-0">
-                <i class="fa-solid fa-share-nodes mr-1"></i>{{ alreadyShared() ? 'Actualizar copia compartida' : 'Compartir con colegas' }}
+                <i class="fa-solid fa-share-nodes mr-1"></i>{{ alreadyShared() ? 'Actualizar copia compartida' : 'Compartir con mis amigos' }}
               </button>
             </div>
           } @else {
             <p class="text-xs text-slate-500">Selecciona una patología y un esquema en el panel para poder compartirlo.</p>
           }
+          <button type="button" (click)="openFriends.emit()" class="mt-1.5 text-xs font-semibold text-violet-700 hover:underline cursor-pointer">
+            <i class="fa-solid fa-user-group mr-1"></i>{{ friends.friends().length ? 'Lo ven tus amigos (' + friends.friends().length + ')' : 'Agrega amigos para que vean lo que compartes' }}
+          </button>
         </div>
 
         <div class="px-5 pt-3 shrink-0">
@@ -123,6 +127,8 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
 })
 export class SharedSchemesModalComponent implements OnInit {
   readonly closed = output<void>();
+  readonly openFriends = output<void>();
+  readonly friends = inject(FriendsService);
   readonly sharing = inject(SharingService);
   readonly medical = inject(MedicalDataService);
   readonly auth = inject(AuthService);
@@ -145,6 +151,7 @@ export class SharedSchemesModalComponent implements OnInit {
 
   ngOnInit(): void {
     this.sharing.load();
+    this.friends.load();
   }
 
   alreadyShared(): boolean {

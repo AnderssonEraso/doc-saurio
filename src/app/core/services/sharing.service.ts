@@ -92,7 +92,7 @@ export class SharingService {
     return this.schemes().some(s => s.userId === me && s.sourceTreatmentId === treatmentId);
   }
 
-  /** Publica (o actualiza) una copia del esquema para los colegas. */
+  /** Publica (o actualiza) una copia del esquema para los amigos del usuario. */
   async share(disease: Disease, treatment: Treatment, recs: Recommendation[]): Promise<boolean> {
     const user = this.auth.currentUser();
     if (!user) return false;
@@ -128,7 +128,7 @@ export class SharingService {
       this.toast.error('No se pudo compartir', error.message);
       return false;
     }
-    this.toast.success('Esquema compartido', 'Tus colegas ya pueden verlo e importarlo');
+    this.toast.success('Esquema compartido', 'Tus amigos ya pueden verlo e importarlo');
     await this.load();
     return true;
   }
@@ -140,7 +140,7 @@ export class SharingService {
       return;
     }
     this.schemes.update(list => list.filter(s => s.id !== id));
-    this.toast.info('Esquema retirado', 'Ya no está visible para tus colegas');
+    this.toast.info('Esquema retirado', 'Ya no está visible para tus amigos');
   }
 
   /** Copia un esquema compartido a la cuenta del usuario actual. */
