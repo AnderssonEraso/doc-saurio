@@ -11,8 +11,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { Category } from '../../core/models/category.model';
 import { Disease } from '../../core/models/disease.model';
 import { Treatment } from '../../core/models/treatment.model';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
-import { sanitizeRichHtml, toHtml } from '../../core/utils/rich-text';
+import { RichTextPipe } from '../../shared/pipes/rich-text.pipe';
 import { Recommendation, RecommendationType } from '../../core/models/recommendation.model';
 import { AiGeneratedDraft } from '../../core/services/ai-assistant.service';
 
@@ -36,6 +35,7 @@ import { getDisplayName } from '../../core/models/user.model';
   selector: 'app-dashboard',
   standalone: true,
   imports: [
+    RichTextPipe,
     CommonModule,
     FormsModule,
     CategoryModalComponent,
@@ -709,7 +709,7 @@ import { getDisplayName } from '../../core/models/user.model';
 
                     <div
                       class="rich-content p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-sm text-slate-800 leading-relaxed shadow-inner"
-                      [innerHTML]="rich(treatment.regimen)"
+                      [innerHTML]="treatment.regimen | richText"
                     ></div>
                   </div>
 
@@ -729,7 +729,7 @@ import { getDisplayName } from '../../core/models/user.model';
                             <i class="fa-regular fa-copy"></i> Copiar Notas
                           </button>
                         </div>
-                        <div class="rich-content leading-relaxed text-sky-900" [innerHTML]="rich(treatment.clinicalNotes)"></div>
+                        <div class="rich-content leading-relaxed text-sky-900" [innerHTML]="treatment.clinicalNotes | richText"></div>
                       </div>
                     </div>
                   }
@@ -864,7 +864,7 @@ import { getDisplayName } from '../../core/models/user.model';
                                 </span>
                               </div>
 
-                              <div class="rich-content text-xs text-slate-600 leading-relaxed" [innerHTML]="rich(rec.description)"></div>
+                              <div class="rich-content text-xs text-slate-600 leading-relaxed" [innerHTML]="rec.description | richText"></div>
                             </div>
                           </div>
 
@@ -1115,7 +1115,6 @@ import { getDisplayName } from '../../core/models/user.model';
 })
 export class DashboardComponent {
   protected readonly auth = inject(AuthService);
-  private readonly sanitizer = inject(DomSanitizer);
   protected readonly medical = inject(MedicalDataService);
   protected readonly clipboard = inject(ClipboardService);
   protected readonly toast = inject(ToastService);
@@ -1428,12 +1427,6 @@ export class DashboardComponent {
 
   copySingleRecommendation(rec: Recommendation): void {
     this.clipboard.copySingleRecommendation(rec);
-  }
-
-  /** Convierte texto plano antiguo o HTML del editor en HTML para mostrar. */
-  rich(value: string | null | undefined): SafeHtml {
-    // Se limpia con una lista blanca propia (conserva colores, resaltado y alineación)
-    return this.sanitizer.bypassSecurityTrustHtml(sanitizeRichHtml(toHtml(value)));
   }
 
   copyClinicalNotes(notes: string): void {

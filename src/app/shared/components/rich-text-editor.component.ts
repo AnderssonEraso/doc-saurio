@@ -11,7 +11,7 @@ import {
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
-import { sanitizeRichHtml, toHtml } from '../../core/utils/rich-text';
+import { escapeHtml, plainToHtml, sanitizeRichHtml, toHtml } from '../../core/utils/rich-text';
 
 @Component({
   selector: 'app-rich-text-editor',
@@ -193,12 +193,27 @@ export class RichTextEditorComponent implements AfterViewInit, OnChanges {
 
   onPaste(e: ClipboardEvent): void {
     const html = e.clipboardData?.getData('text/html');
-    if (html) {
-      e.preventDefault();
-      document.execCommand('insertHTML', false, sanitizeRichHtml(html));
-      this.onInput();
-    }
-    // Sin HTML: el navegador pega texto plano por defecto
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    if (!html && !text) return;
+
+    e.preventDefault();
+    const clean = html ? sanitizeRichHtml(html) : text.includes('\n') ? plainToHtml(text) : escapeHtml(text);
+
+    if (!window.getSelection()?.isCollapsed) document.execCommand('delete', false);
+    // Un título que quedó vacío no debe convertir en título (negrita) lo que se pega
+    if (this.caretInEmptyHeading()) document.execCommand('formatBlock', false, 'p');
+    document.execCommand('insertHTML', false, clean);
+    this.onInput();
+  }
+
+  private caretInEmptyHeading(): boolean {
+    const sel = window.getSelection();
+    let node = sel?.anchorNode;
+    // El cursor puede estar anclado al propio editor en vez de al bloque
+    if (sel && node === this.editor.nativeElement) node = node.childNodes[Math.max(0, sel.anchorOffset - 1)];
+    const el = node instanceof Element ? node : node?.parentElement;
+    const heading = el?.closest('h1, h2, h3');
+    return !!heading && this.editor.nativeElement.contains(heading) && !heading.textContent?.trim();
   }
 
   onInput(): void {

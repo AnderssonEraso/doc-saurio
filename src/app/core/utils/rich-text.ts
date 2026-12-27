@@ -32,7 +32,7 @@ function readStyle(style: string, prop: string): string | null {
 
 const BLOCK_TAGS =new Set(['H1', 'H2', 'H3', 'P', 'DIV', 'UL', 'OL', 'LI']);
 
-const escapeHtml = (s: string): string =>
+export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function isHtml(value: string): boolean {
@@ -44,7 +44,13 @@ export function toHtml(value: string | null | undefined): string {
   const v = value || '';
   if (!v.trim()) return '';
   if (isHtml(v)) return v;
-  return v
+  return plainToHtml(v);
+}
+
+/** Texto plano a HTML, siempre escapado (aunque contenga algo parecido a etiquetas). */
+export function plainToHtml(value: string): string {
+  return value
+    .replace(/\r\n?/g, '\n')
     .split(/\n{2,}/)
     .map(block => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
     .join('');
@@ -137,7 +143,11 @@ export function sanitizeRichHtml(html: string): string {
     const style = effectiveStyle(el, rules);
 
     let out: Node = frag;
-    if (ALLOWED_TAGS.has(tag)) {
+    // Google Docs envuelve todo en <b style="font-weight:normal">: esa etiqueta no es negrita real
+    const fakeTag =
+      ((tag === 'B' || tag === 'STRONG') && /^(normal|lighter|[1-5]00)$/.test(style['font-weight'] ?? '')) ||
+      ((tag === 'I' || tag === 'EM') && style['font-style'] === 'normal');
+    if (ALLOWED_TAGS.has(tag) && !fakeTag) {
       const mapped = tag === 'STRONG' ? 'B' : tag === 'EM' ? 'I' : tag === 'H1' ? 'H2' : tag;
       const clone = document.createElement(mapped.toLowerCase());
       clone.appendChild(frag);

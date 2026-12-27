@@ -4,13 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { SharedScheme, SharingService } from '../../../core/services/sharing.service';
 import { MedicalDataService } from '../../../core/services/medical-data.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { sanitizeRichHtml, toHtml } from '../../../core/utils/rich-text';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
 
 @Component({
   selector: 'app-shared-schemes-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [RichTextPipe, CommonModule, FormsModule],
   template: `
     <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex p-3 sm:p-4" (click)="onOverlay($event)">
       <div class="m-auto bg-white rounded-2xl w-full max-w-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92dvh]" (click)="$event.stopPropagation()">
@@ -93,12 +92,12 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
                 <div class="mt-3 pt-3 border-t border-slate-100 space-y-3">
                   <div>
                     <p class="text-[11px] font-bold uppercase text-slate-500 mb-1">Prescripción</p>
-                    <div class="rich-content text-xs text-slate-700 bg-slate-50 rounded-lg p-3" [innerHTML]="rich(s.regimen)"></div>
+                    <div class="rich-content text-xs text-slate-700 bg-slate-50 rounded-lg p-3" [innerHTML]="s.regimen | richText"></div>
                   </div>
                   @for (r of s.recommendations; track $index) {
                     <div>
                       <p class="text-[11px] font-bold uppercase text-slate-500 mb-1">{{ r.title }}</p>
-                      <div class="rich-content text-xs text-slate-600 bg-slate-50 rounded-lg p-3 max-h-48 overflow-y-auto" [innerHTML]="rich(r.description)"></div>
+                      <div class="rich-content text-xs text-slate-600 bg-slate-50 rounded-lg p-3 max-h-48 overflow-y-auto" [innerHTML]="r.description | richText"></div>
                     </div>
                   }
                 </div>
@@ -127,7 +126,6 @@ export class SharedSchemesModalComponent implements OnInit {
   readonly sharing = inject(SharingService);
   readonly medical = inject(MedicalDataService);
   readonly auth = inject(AuthService);
-  private readonly sanitizer = inject(DomSanitizer);
 
   readonly query = signal('');
   readonly onlyMine = signal(false);
@@ -152,10 +150,6 @@ export class SharedSchemesModalComponent implements OnInit {
   alreadyShared(): boolean {
     const t = this.medical.activeTreatment();
     return !!t && this.sharing.isShared(t.id);
-  }
-
-  rich(value: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(sanitizeRichHtml(toHtml(value)));
   }
 
   toggle(id: string): void {
