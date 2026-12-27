@@ -47,9 +47,10 @@ export class FriendsService {
   readonly received = computed(() => this.mine().filter(f => f.status === 'pending' && !f.sentByMe));
   readonly sent = computed(() => this.mine().filter(f => f.status === 'pending' && f.sentByMe));
 
-  async load(): Promise<void> {
+  /** Devuelve false si no se pudo cargar (el error ya se avisó). */
+  async load(): Promise<boolean> {
     const me = this.auth.currentUser()?.id;
-    if (!me) return;
+    if (!me) return false;
     this.isLoading.set(true);
     try {
       const { data, error } = await this.supabase.client
@@ -80,8 +81,10 @@ export class FriendsService {
           colleague: profiles.get(otherId(r)) ?? { id: otherId(r), displayName: 'Usuario no disponible', specialty: '' },
         })),
       });
+      return true;
     } catch (err: unknown) {
       this.toast.error('Error', 'No se pudieron cargar tus amigos: ' + this.message(err));
+      return false;
     } finally {
       this.isLoading.set(false);
     }

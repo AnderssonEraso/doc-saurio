@@ -5,7 +5,7 @@ import { MedicalDataService } from './medical-data.service';
 import { ToastService } from './toast.service';
 import { Disease, DiseaseSeverity } from '../models/disease.model';
 import { Treatment } from '../models/treatment.model';
-import { Recommendation, RecommendationType } from '../models/recommendation.model';
+import { RecommendationType } from '../models/recommendation.model';
 import { getDisplayName } from '../models/user.model';
 
 export interface SharedRecommendation {
@@ -92,13 +92,15 @@ export class SharingService {
     return this.schemes().some(s => s.userId === me && s.sourceTreatmentId === treatmentId);
   }
 
-  /** Publica (o actualiza) una copia del esquema para los amigos del usuario. */
-  async share(disease: Disease, treatment: Treatment, recs: Recommendation[]): Promise<boolean> {
+  /** Publica (o actualiza) una copia de los esquemas para los amigos del usuario. */
+  async shareTreatments(disease: Disease, treatments: Treatment[]): Promise<boolean> {
     const user = this.auth.currentUser();
-    if (!user) return false;
+    if (!user || !treatments.length) return false;
 
     const category = this.medical.categories().find(c => c.id === disease.categoryId);
-    const row = {
+    const recs = this.medical.recommendations();
+    const rows = treatments.map(treatment => ({
+      user_id: user.id,
       author_name: getDisplayName(user),
       author_specialty: user.specialty ?? null,
       source_treatment_id: treatment.id,
@@ -114,21 +116,24 @@ export class SharingService {
       duration: treatment.duration,
       clinical_notes: treatment.clinicalNotes ?? null,
       recommendations: recs
-        .slice()
+        .filter(r => r.treatmentId === treatment.id)
         .sort((a, b) => a.order - b.order)
         .map((r, i) => ({ type: r.type, title: r.title, description: r.description, order: i + 1 })),
       updated_at: new Date().toISOString(),
-    };
+    }));
 
     const { error } = await this.supabase.client
       .from('shared_schemes')
-      .upsert({ ...row, user_id: user.id }, { onConflict: 'user_id,source_treatment_id' });
+      .upsert(rows, { onConflict: 'user_id,source_treatment_id' });
 
     if (error) {
       this.toast.error('No se pudo compartir', error.message);
       return false;
     }
-    this.toast.success('Esquema compartido', 'Tus amigos ya pueden verlo e importarlo');
+    this.toast.success(
+      rows.length === 1 ? 'Esquema compartido' : `${rows.length} esquemas compartidos`,
+      `Tus amigos ya pueden ver e importar "${disease.name}"`
+    );
     await this.load();
     return true;
   }

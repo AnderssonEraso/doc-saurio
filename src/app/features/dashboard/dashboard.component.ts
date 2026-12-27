@@ -30,6 +30,7 @@ import { SCALES } from '../../core/utils/clinical-scales';
 import { SharedSchemesModalComponent } from './components/shared-schemes-modal.component';
 import { FriendsModalComponent } from './components/friends-modal.component';
 import { FriendsService } from '../../core/services/friends.service';
+import { SharingService } from '../../core/services/sharing.service';
 import { UserAvatarComponent } from '../../shared/components/user-avatar.component';
 import { getDisplayName } from '../../core/models/user.model';
 
@@ -472,7 +473,8 @@ import { getDisplayName } from '../../core/models/user.model';
                     </div>
 
                     <!-- Disease Options (Edit/Delete) -->
-                    <div class="md:opacity-0 md:group-hover:opacity-100 transition flex items-center gap-0.5 shrink-0">
+                    <div class="flex items-center gap-0.5 shrink-0">
+                    <div class="md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition flex items-center gap-0.5">
                       <button
                         type="button"
                         (click)="openEditDiseaseModal(disease, $event)"
@@ -488,6 +490,16 @@ import { getDisplayName } from '../../core/models/user.model';
                         title="Eliminar Patología"
                       >
                         <i class="fa-regular fa-trash-can text-xs"></i>
+                      </button>
+                    </div>
+                      <button
+                        type="button"
+                        (click)="confirmShareDisease(disease, $event)"
+                        class="p-2 md:p-1 text-violet-500 hover:text-violet-700 rounded cursor-pointer"
+                        title="Compartir con mis amigos"
+                        [attr.aria-label]="'Compartir ' + disease.name + ' con mis amigos'"
+                      >
+                        <i class="fa-solid fa-share-nodes text-xs"></i>
                       </button>
                     </div>
                   </div>
@@ -564,6 +576,15 @@ import { getDisplayName } from '../../core/models/user.model';
 
                     <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">
                       {{ disease.name }}
+                      <button
+                        type="button"
+                        (click)="confirmShareDisease(disease)"
+                        class="ml-1 p-1.5 align-middle text-base leading-none text-violet-600 hover:text-violet-800 hover:bg-violet-50 rounded-lg transition cursor-pointer"
+                        title="Compartir con mis amigos"
+                        [attr.aria-label]="'Compartir ' + disease.name + ' con mis amigos'"
+                      >
+                        <i class="fa-solid fa-share-nodes"></i>
+                      </button>
                     </h2>
 
                     <p class="text-xs text-slate-600 leading-relaxed max-w-3xl pt-1">
@@ -1134,6 +1155,7 @@ export class DashboardComponent {
   protected readonly clipboard = inject(ClipboardService);
   protected readonly toast = inject(ToastService);
   protected readonly friends = inject(FriendsService);
+  private readonly sharing = inject(SharingService);
   private readonly router = inject(Router);
 
   constructor() {
@@ -1287,6 +1309,43 @@ export class DashboardComponent {
         await this.medical.deleteDisease(disease.id);
         this.toast.success('Patología eliminada', `"${disease.name}" eliminada correctamente.`);
       }
+    });
+  }
+
+  /** Comparte todos los esquemas de la patología con los amigos del usuario. */
+  async confirmShareDisease(disease: Disease, e?: Event): Promise<void> {
+    e?.stopPropagation();
+    const treatments = this.medical.treatments().filter(t => t.diseaseId === disease.id);
+    if (!treatments.length) {
+      this.toast.warning('Sin esquemas', `Agrega un esquema a "${disease.name}" para poder compartirla.`);
+      return;
+    }
+
+    if (!(await this.friends.load())) return;
+    const total = this.friends.friends().length;
+    if (!total) {
+      this.confirmDialogState.set({
+        isOpen: true,
+        title: 'Aún no tienes amigos',
+        message: 'Agrega a tus colegas como amigos para poder compartirles esta patología.',
+        confirmText: 'Agregar amigos',
+        type: 'info',
+        icon: 'fa-user-plus',
+        onConfirm: () => this.showFriendsModal.set(true),
+      });
+      return;
+    }
+
+    const schemes = treatments.length === 1 ? 'su esquema' : `sus ${treatments.length} esquemas`;
+    this.confirmDialogState.set({
+      isOpen: true,
+      title: '¿Compartir con tus amigos?',
+      message: `${total === 1 ? 'Tu amigo podrá' : `Tus ${total} amigos podrán`} ver e importar ${schemes}, con recomendaciones y notas clínicas. Si ya lo compartiste, se actualizará la copia.`,
+      itemName: disease.name,
+      confirmText: 'Compartir',
+      type: 'info',
+      icon: 'fa-share-nodes',
+      onConfirm: async () => { await this.sharing.shareTreatments(disease, treatments); },
     });
   }
 

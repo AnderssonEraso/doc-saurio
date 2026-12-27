@@ -168,7 +168,7 @@ export class SharedSchemesModalComponent implements OnInit {
     const t = this.medical.activeTreatment();
     if (!d || !t) return;
     this.busy.set(true);
-    await this.sharing.share(d, t, this.medical.recommendations().filter(r => r.treatmentId === t.id));
+    await this.sharing.shareTreatments(d, [t]);
     this.busy.set(false);
   }
 
