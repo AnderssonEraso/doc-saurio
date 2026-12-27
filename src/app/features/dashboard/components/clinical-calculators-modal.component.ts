@@ -6,7 +6,7 @@ import {
   glasgowCategory, hollidaySegar, pregnancy, round, BURN_REGIONS, BurnMode, burnTbsa, parkland,
 } from '../../../core/utils/clinical-calc';
 import {
-  Answers, APPENDICITIS_SCALES, SCALES, ScaleDef, ScaleItem, defaultOf, gaDaysFromCrl, itemScore,
+  Answers, APPENDICITIS_SCALES, MEOWS, SCALES, ScaleDef, ScaleItem, defaultOf, gaDaysFromCrl, itemScore,
   pregnancyByUltrasound, redatingThresholdDays, scaleById, scaleScore,
 } from '../../../core/utils/clinical-scales';
 import {
@@ -167,12 +167,15 @@ type Tab = string;
               }
             }
             @case ('preg') {
-              <div class="flex gap-1.5">
+              <div class="flex flex-wrap gap-1.5">
                 <button type="button" (click)="pregMode = 'fum'" [class]="pregMode === 'fum' ? 'tab on' : 'tab'">Por FUM</button>
                 <button type="button" (click)="pregMode = 'eco'" [class]="pregMode === 'eco' ? 'tab on' : 'tab'">Por ecografía</button>
+                <button type="button" (click)="pregMode = 'meows'" [class]="pregMode === 'meows' ? 'tab on' : 'tab'">Alerta temprana (MEOWS)</button>
               </div>
 
-              @if (pregMode === 'fum') {
+              @if (pregMode === 'meows') {
+                <ng-container [ngTemplateOutlet]="scaleTpl" />
+              } @else if (pregMode === 'fum') {
                 <label class="block"><span class="lbl">Fecha de última menstruación (FUM)</span><input type="date" [(ngModel)]="lmp" class="inp" /></label>
                 @if (preg(); as r) {
                   <div class="res"><b>{{ r.weeks }} semanas + {{ r.days }} días</b><span>Edad gestacional por FUM</span></div>
@@ -287,51 +290,55 @@ type Tab = string;
                   }
                 </div>
               }
-              @if (scale(); as sc) {
-                <div>
-                  <p class="text-sm font-bold text-slate-800">{{ sc.title }}</p>
-                  <p class="text-xs text-slate-500">{{ sc.subtitle }}</p>
-                </div>
-                <div class="space-y-2">
-                  @for (it of sc.items; track it.key) {
-                    @switch (it.kind) {
-                      @case ('check') {
-                        <label class="chk">
-                          <input type="checkbox" [checked]="!!ans()[it.key]" (change)="set(it.key, $any($event.target).checked ? 1 : 0)" />
-                          <span class="flex-1">{{ it.label }}</span>
-                          <em class="pts">{{ it.pts! > 0 ? '+' : '' }}{{ it.pts }}</em>
-                        </label>
-                      }
-                      @case ('select') {
-                        <label class="block"><span class="lbl">{{ it.label }}</span>
-                          <select [ngModel]="val(it)" (ngModelChange)="set(it.key, $event)" class="inp bg-white">
-                            @for (o of it.options; track o.value) { <option [ngValue]="o.value">{{ o.label }}</option> }
-                          </select></label>
-                      }
-                      @case ('num') {
-                        <label class="block"><span class="lbl">{{ it.label }} ({{ it.unit }}) <em class="pts">{{ itemPts(it) > 0 ? '+' + itemPts(it) : '' }}</em></span>
-                          <input type="number" min="0" [step]="it.step" [ngModel]="ans()[it.key]" (ngModelChange)="set(it.key, $event)" class="inp" inputmode="decimal" /></label>
-                      }
-                    }
-                  }
-                </div>
-                @if (result(); as r) {
-                  <div class="res" [ngClass]="'lv-' + r.level">
-                    <b>{{ r.score }} / {{ r.max }} puntos</b>
-                    <strong class="t">{{ r.title }}</strong>
-                    <span>{{ r.detail }}</span>
-                  </div>
-                  <div class="mgmt">
-                    <p class="font-bold text-slate-700 text-xs mb-1.5"><i class="fa-solid fa-stethoscope mr-1.5"></i>Manejo médico recomendado</p>
-                    <ul>
-                      @for (m of r.management; track m) { <li>{{ m }}</li> }
-                    </ul>
-                  </div>
-                }
-                @if (sc.notes) { <p class="text-[11px] text-slate-400 leading-relaxed">{{ sc.notes }}</p> }
-              }
+              <ng-container [ngTemplateOutlet]="scaleTpl" />
             }
           }
+
+          <ng-template #scaleTpl>
+          @if (scale(); as sc) {
+            <div>
+              <p class="text-sm font-bold text-slate-800">{{ sc.title }}</p>
+              <p class="text-xs text-slate-500">{{ sc.subtitle }}</p>
+            </div>
+            <div class="space-y-2">
+              @for (it of sc.items; track it.key) {
+                @switch (it.kind) {
+                  @case ('check') {
+                    <label class="chk">
+                      <input type="checkbox" [checked]="!!ans()[it.key]" (change)="set(it.key, $any($event.target).checked ? 1 : 0)" />
+                      <span class="flex-1">{{ it.label }}</span>
+                      <em class="pts">{{ it.pts! > 0 ? '+' : '' }}{{ it.pts }}</em>
+                    </label>
+                  }
+                  @case ('select') {
+                    <label class="block"><span class="lbl">{{ it.label }} @if (sc.colorItems && itemPts(it)) { <em class="pts" [ngClass]="'p' + itemPts(it)">+{{ itemPts(it) }}</em> }</span>
+                      <select [ngModel]="val(it)" (ngModelChange)="set(it.key, $event)" class="inp bg-white">
+                        @for (o of it.options; track o.value) { <option [ngValue]="o.value">{{ o.label }}</option> }
+                      </select></label>
+                  }
+                  @case ('num') {
+                    <label class="block"><span class="lbl">{{ it.label }} ({{ it.unit }}) <em class="pts" [ngClass]="sc.colorItems ? 'p' + itemPts(it) : ''">{{ itemPts(it) > 0 ? '+' + itemPts(it) : '' }}</em></span>
+                      <input type="number" min="0" [step]="it.step" [ngModel]="ans()[it.key]" (ngModelChange)="set(it.key, $event)" class="inp" inputmode="decimal" /></label>
+                  }
+                }
+              }
+            </div>
+            @if (result(); as r) {
+              <div class="res" [ngClass]="'lv-' + r.level">
+                <b>{{ r.score }} / {{ r.max }} puntos</b>
+                <strong class="t">{{ r.title }}</strong>
+                <span>{{ r.detail }}</span>
+              </div>
+              <div class="mgmt">
+                <p class="font-bold text-slate-700 text-xs mb-1.5"><i class="fa-solid fa-stethoscope mr-1.5"></i>Manejo médico recomendado</p>
+                <ul>
+                  @for (m of r.management; track m) { <li>{{ m }}</li> }
+                </ul>
+              </div>
+            }
+            @if (sc.notes) { <p class="text-[11px] text-slate-400 leading-relaxed">{{ sc.notes }}</p> }
+          }
+          </ng-template>
 
           <p class="text-[11px] text-slate-400 leading-relaxed">
             Herramienta de apoyo. Interpreta los resultados dentro del contexto clínico del paciente y las guías vigentes.
@@ -352,6 +359,12 @@ type Tab = string;
     .chk { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: #334155; padding: 0.4rem 0.6rem; border: 1px solid #e2e8f0; border-radius: 0.5rem; cursor: pointer; }
     .chk input { width: 1rem; height: 1rem; accent-color: #0d9488; flex-shrink: 0; }
     .pts { font-style: normal; font-size: 0.7rem; font-weight: 700; color: #0f766e; }
+    .pts.p1, .pts.p2, .pts.p3 { padding: 0.05rem 0.45rem; border-radius: 9999px; color: #fff; }
+    .pts.p1 { background: #15803d; }
+    .pts.p2 { background: #c2410c; }
+    .pts.p3 { background: #dc2626; }
+    .res.lv-none { background: #f8fafc; border-color: #cbd5e1; }
+    .res.lv-none b { color: #475569; }
     .res.warn { background: #fffbeb; border-color: #fcd34d; }
     .res.warn b { color: #b45309; }
     .res .t { font-size: 0.85rem; color: #0f172a; }
@@ -421,7 +434,7 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
   burnExtra: number | null = null;
   burnFactor = 2;
   readonly views = [{ id: 'a' as const, label: 'ANTERIOR', x: 5 }, { id: 'p' as const, label: 'POSTERIOR', x: 145 }];
-  pregMode: 'fum' | 'eco' = 'fum';
+  pregMode: 'fum' | 'eco' | 'meows' = 'fum';
   ecoMode: 'ga' | 'crl' = 'ga';
   ecoDate = '';
   ecoWeeks: number | null = null;
@@ -526,8 +539,12 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
   }
   gaLabel(days: number): string { return `${Math.floor(days / 7)} s + ${days % 7} d`; }
 
-  /** Escala visible: la pestaña Apendicitis contiene dos. */
-  private scaleId(): string { return this.tab === 'apend' ? this.apendTab : this.tab; }
+  /** Escala visible: Apendicitis contiene dos y Embarazo incluye MEOWS. */
+  private scaleId(): string {
+    if (this.tab === 'apend') return this.apendTab;
+    if (this.tab === 'preg' && this.pregMode === 'meows') return MEOWS.id;
+    return this.tab;
+  }
   scale(): ScaleDef | undefined { return scaleById(this.scaleId()); }
   ans(): Answers { this.tick(); return this.answers.get(this.scaleId()) ?? {}; }
   set(key: string, v: number | null): void {

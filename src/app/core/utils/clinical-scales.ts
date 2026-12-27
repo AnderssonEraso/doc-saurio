@@ -4,7 +4,7 @@
  */
 
 export type Answers = Record<string, number | null | undefined>;
-export type Level = 'low' | 'mid' | 'high';
+export type Level = 'none' | 'low' | 'mid' | 'high';
 
 export interface ScaleOption { value: number; label: string }
 
@@ -42,6 +42,8 @@ export interface ScaleDef {
   subtitle: string;
   icon: string;
   items: ScaleItem[];
+  /** Colorea cada parámetro según sus puntos (1 verde, 2 naranja, 3 rojo). */
+  colorItems?: boolean;
   interpret(score: number, a: Answers): ScaleResult;
   notes?: string;
 }
@@ -564,10 +566,84 @@ const pas: ScaleDef = {
 /** Escalas del módulo Apendicitis: comparten una sola pestaña con dos apartados. */
 export const APPENDICITIS_SCALES: ScaleDef[] = [alvarado, pas];
 
+/* ─────────────── Alerta temprana obstétrica (MEOWS) ─────────────── */
+/** Signo vital con puntaje por rangos; vacío o ≤ 0 se considera sin medir. */
+const vital = (key: string, label: string, unit: string, step: number, points: (v: number) => number): ScaleItem => ({
+  key, label, kind: 'num', unit, step,
+  calc: (a) => {
+    const v = n(a, key);
+    return v === null || v <= 0 ? 0 : points(v);
+  },
+});
+
+export const MEOWS: ScaleDef = {
+  id: 'meows',
+  label: 'Alerta temprana (MEOWS)',
+  title: 'Escala Obstétrica de Alerta Temprana (MEOWS)',
+  subtitle: 'Detección precoz de deterioro en la gestante o puérpera',
+  icon: 'fa-triangle-exclamation',
+  colorItems: true,
+  items: [
+    vital('pas', 'Presión arterial sistólica', 'mmHg', 1, (v) => (v < 80 ? 3 : v < 90 ? 2 : v < 140 ? 0 : v < 150 ? 1 : v < 160 ? 2 : 3)),
+    vital('pad', 'Presión arterial diastólica', 'mmHg', 1, (v) => (v < 90 ? 0 : v < 100 ? 1 : v < 110 ? 2 : 3)),
+    vital('fr', 'Frecuencia respiratoria', '/min', 1, (v) => (v < 10 ? 3 : v < 18 ? 0 : v < 25 ? 1 : v < 30 ? 2 : 3)),
+    vital('fc', 'Frecuencia cardíaca', '/min', 1, (v) => (v < 60 ? 3 : v <= 110 ? 0 : v < 150 ? 2 : 3)),
+    vital('temp', 'Temperatura', '°C', 0.1, (v) => (v < 34 ? 3 : v <= 35 ? 1 : v < 38 ? 0 : v < 39 ? 1 : 3)),
+    {
+      key: 'o2', label: 'Oxígeno requerido para saturación > 95 %', kind: 'select',
+      options: [
+        { value: 0, label: 'Aire ambiente' },
+        { value: 1, label: 'FiO₂ 24 a 39 %' },
+        { value: 3, label: 'FiO₂ 40 % o más' },
+      ],
+    },
+    {
+      key: 'con', label: 'Estado de conciencia', kind: 'select',
+      options: [{ value: 0, label: 'Alerta' }, { value: 3, label: 'No alerta' }],
+    },
+  ],
+  interpret(score, a) {
+    const max = 21;
+    const missing = this.items.filter((it) => it.kind === 'num' && !((n(a, it.key) ?? 0) > 0)).map((it) => it.label.toLowerCase());
+    const partial = missing.length ? ` Puntaje parcial, puede ser mayor. Falta: ${missing.join(', ')}.` : '';
+    const redFlag = this.items.some((it) => itemScore(it, a) === 3);
+
+    if (score >= 6) {
+      return {
+        score, max, level: 'high', title: 'Riesgo alto', detail: 'Puntaje de 6 o más.' + partial,
+        management: ['Monitoreo continuo de signos vitales.', 'Llamado emergente al equipo con competencias en cuidado crítico obstétrico.'],
+      };
+    }
+    if (score >= 4 || redFlag) {
+      return {
+        score, max, level: 'mid', title: 'Riesgo intermedio',
+        detail: (redFlag ? 'Hay un parámetro con puntaje de 3.' : 'Puntaje de 4 o 5.') + partial,
+        management: [
+          'Observación cada hora.',
+          'Llamado urgente al equipo médico de la paciente y al personal con competencias en emergencia obstétrica (equipo de respuesta rápida).',
+        ],
+      };
+    }
+    if (score >= 1) {
+      return {
+        score, max, level: 'low', title: 'Riesgo bajo', detail: 'Puntaje de 1 a 3.' + partial,
+        management: ['Observación cada 4 horas.', 'Llamado a enfermería.'],
+      };
+    }
+    return missing.length
+      ? {
+          score, max, level: 'none', title: 'Faltan signos vitales', detail: `Falta: ${missing.join(', ')}.`,
+          management: ['Completa los signos vitales para obtener el grado de respuesta.'],
+        }
+      : { score, max, level: 'none', title: 'Sin alerta', detail: 'Todos los parámetros están en rango.', management: ['Observación de rutina.'] };
+  },
+  notes: 'Según la tabla proporcionada. Una PAS de 90 mmHg se toma como 0 puntos, porque aparece en dos rangos (80-90 y 90-139).',
+};
+
 export const SCALES: ScaleDef[] = [curb65, gbs, nihss, timiNste, timiSte, wells, sadPersons];
 
 export function scaleById(id: string): ScaleDef | undefined {
-  return [...SCALES, ...APPENDICITIS_SCALES].find((s) => s.id === id);
+  return [...SCALES, ...APPENDICITIS_SCALES, MEOWS].find((s) => s.id === id);
 }
 
 /* ─────────────── Edad gestacional por ecografía ─────────────── */

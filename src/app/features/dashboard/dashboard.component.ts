@@ -1227,7 +1227,7 @@ export class DashboardComponent {
     { id: 'fluids', label: 'Líquidos de mantenimiento', icon: 'fa-bottle-droplet' },
     { id: 'glasgow', label: 'Glasgow (coma)', icon: 'fa-brain' },
     { id: 'cha', label: 'CHA₂DS₂-VASc', icon: 'fa-heart-pulse' },
-    { id: 'preg', label: 'Embarazo (FUM / ecografía)', icon: 'fa-baby' },
+    { id: 'preg', label: 'Embarazo (FUM / ecografía / MEOWS)', icon: 'fa-baby' },
     { id: 'parkland', label: 'Parkland (quemados)', icon: 'fa-fire' },
     ...SCALES.map((s) => ({ id: s.id, label: s.title, icon: s.icon })),
   ];
