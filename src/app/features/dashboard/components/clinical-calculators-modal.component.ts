@@ -2,13 +2,16 @@ import { Component, OnInit, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  Sex, bmi, ckdStage, cha2ds2vasc, cockcroftGault, egfrCkdEpi2021,
+  Sex, bmi, cha2ds2vasc, cockcroftGault, egfrCkdEpi2021,
   glasgowCategory, hollidaySegar, pregnancy, round, BURN_REGIONS, BurnMode, burnTbsa, parkland,
 } from '../../../core/utils/clinical-calc';
 import {
   Answers, APPENDICITIS_SCALES, SCALES, ScaleDef, ScaleItem, defaultOf, gaDaysFromCrl, itemScore,
   pregnancyByUltrasound, redatingThresholdDays, scaleById, scaleScore,
 } from '../../../core/utils/clinical-scales';
+import {
+  RenalCourse, RenalResult, UrineOutput, classifyAki, classifyKidney, fena, fenaPattern,
+} from '../../../core/utils/clinical-renal';
 
 type Tab = string;
 
@@ -59,12 +62,72 @@ type Tab = string;
                 </label>
                 <label><span class="lbl">Peso (kg) <em class="font-normal text-slate-400">para Cockcroft-Gault</em></span><input type="number" min="0" step="0.1" [(ngModel)]="weight" class="inp" inputmode="decimal" /></label>
               </div>
-              @if (egfr(); as r) {
-                <div class="res"><b>{{ fmt(r, 0) }} mL/min/1.73 m²</b><span>CKD-EPI 2021 · {{ stage(r) }}</span></div>
+              <label class="block"><span class="lbl">¿Desde cuándo está alterada?</span>
+                <select [(ngModel)]="renalCourse" class="inp bg-white">
+                  <option value="unknown">No se sabe / primer valor</option>
+                  <option value="acute">7 días o menos (sospecha de lesión aguda)</option>
+                  <option value="subacute">Más de 7 días y menos de 3 meses</option>
+                  <option value="chronic">Más de 3 meses</option>
+                </select></label>
+
+              @if (renalCourse === 'acute') {
+                <div class="grid grid-cols-2 gap-3">
+                  <label><span class="lbl">Creatinina basal (mg/dL)</span><input type="number" min="0" step="0.01" [(ngModel)]="scrBase" class="inp" inputmode="decimal" /></label>
+                  <label><span class="lbl">El aumento ocurrió en</span>
+                    <select [(ngModel)]="aki48h" class="inp bg-white"><option [ngValue]="true">48 h o menos</option><option [ngValue]="false">Más de 48 h (hasta 7 días)</option></select></label>
+                </div>
+                <label class="block"><span class="lbl">Diuresis</span>
+                  <select [(ngModel)]="urine" class="inp bg-white">
+                    <option value="normal">Normal o no medida</option>
+                    <option value="u1">&lt; 0,5 mL/kg/h durante 6 a 12 h</option>
+                    <option value="u2">&lt; 0,5 mL/kg/h durante 12 h o más</option>
+                    <option value="u3">&lt; 0,3 mL/kg/h durante 24 h o más, o anuria de 12 h</option>
+                  </select></label>
+                <label class="chk"><input type="checkbox" [(ngModel)]="akiDialysis" /> Requiere diálisis por este episodio</label>
+                <p class="text-xs font-semibold text-slate-600">Causa probable con FENa (opcional)</p>
+                <div class="grid grid-cols-3 gap-3">
+                  <label><span class="lbl">Na en orina (mEq/L)</span><input type="number" min="0" step="1" [(ngModel)]="naU" class="inp" inputmode="decimal" /></label>
+                  <label><span class="lbl">Na en suero (mEq/L)</span><input type="number" min="0" step="1" [(ngModel)]="naP" class="inp" inputmode="decimal" /></label>
+                  <label><span class="lbl">Creatinina en orina (mg/dL)</span><input type="number" min="0" step="0.1" [(ngModel)]="crU" class="inp" inputmode="decimal" /></label>
+                </div>
+              } @else {
+                <label class="block"><span class="lbl">Albúmina/creatinina en orina (mg/g) <em class="font-normal text-slate-400">opcional, define el riesgo</em></span><input type="number" min="0" step="1" [(ngModel)]="acr" class="inp" inputmode="decimal" /></label>
+                <label class="chk"><input type="checkbox" [(ngModel)]="renalDamage" /> Otro daño renal (sedimento, imagen, biopsia, trasplante)</label>
+                <label class="chk"><input type="checkbox" [(ngModel)]="renalDm" /> Diabetes mellitus tipo 2</label>
               }
-              @if (cg(); as r) {
-                <div class="res"><b>{{ fmt(r, 0) }} mL/min</b><span>Cockcroft-Gault (aclaramiento de creatinina)</span></div>
+
+              @if (minorAge()) {
+                <p class="text-xs text-amber-700">CKD-EPI, Cockcroft-Gault y esta clasificación por TFG son para mayores de 18 años. En menores usa Schwartz (con la talla).</p>
+              } @else {
+                @if (egfr(); as r) {
+                  <div class="res"><b>{{ fmt(r, 0) }} mL/min/1.73 m²</b><span>TFG estimada · CKD-EPI 2021{{ renalCourse === 'acute' ? ' · no fiable en lesión aguda' : '' }}</span></div>
+                }
               }
+              @if (renal(); as r) {
+                <div class="res" [ngClass]="'lv-' + r.level">
+                  <strong class="t">{{ r.title }}</strong>
+                  <span>{{ r.detail }}</span>
+                </div>
+                <div class="mgmt">
+                  <p class="font-bold text-slate-700 text-xs mb-1.5"><i class="fa-solid fa-circle-info mr-1.5"></i>Datos relevantes</p>
+                  <ul>@for (x of r.facts; track x) { <li>{{ x }}</li> }</ul>
+                </div>
+              } @else if (renalCourse === 'acute') {
+                <p class="text-xs text-slate-500">Ingresa la creatinina actual y la basal, o la diuresis, para clasificar.</p>
+              }
+              @if (fenaRes(); as r) {
+                <div class="res"><b>FENa {{ fmt(r, 2) }} %</b><span>{{ fenaText(r) }} Poco fiable con diuréticos, enfermedad renal crónica o contraste.</span></div>
+              }
+              @if (renal(); as r) {
+                <div class="mgmt">
+                  <p class="font-bold text-slate-700 text-xs mb-1.5"><i class="fa-solid fa-stethoscope mr-1.5"></i>Conducta sugerida</p>
+                  <ul>@for (x of r.management; track x) { <li>{{ x }}</li> }</ul>
+                </div>
+              }
+              @if (!minorAge() && cg(); as r) {
+                <div class="res"><b>{{ fmt(r, 0) }} mL/min</b><span>Cockcroft-Gault (aclaramiento de creatinina): {{ renalCourse === 'acute' ? 'no fiable en lesión aguda, no ajustes dosis solo con este valor' : 'útil para ajustar dosis de medicamentos' }}</span></div>
+              }
+              <p class="text-[11px] text-slate-400 leading-relaxed">Fuentes: KDIGO 2024 (enfermedad renal crónica) y KDIGO 2012 (lesión renal aguda).</p>
             }
             @case ('fluids') {
               <label class="block"><span class="lbl">Peso (kg)</span><input type="number" min="0" step="0.1" [(ngModel)]="weight" class="inp" inputmode="decimal" /></label>
@@ -330,6 +393,17 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
   weight: number | null = null;
   height: number | null = null;
   scr: number | null = null;
+  renalCourse: RenalCourse = 'unknown';
+  acr: number | null = null;
+  renalDamage = false;
+  renalDm = false;
+  scrBase: number | null = null;
+  aki48h = true;
+  urine: UrineOutput = 'normal';
+  akiDialysis = false;
+  naU: number | null = null;
+  naP: number | null = null;
+  crU: number | null = null;
   age: number | null = null;
   sex: Sex = 'male';
 
@@ -359,10 +433,26 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
   private readonly tick = signal(0);
 
   fmt = (n: number, d = 1): string => String(round(n, d));
-  stage = ckdStage;
 
   bmiRes() { return bmi(this.weight ?? 0, this.height ?? 0); }
   egfr() { return egfrCkdEpi2021(this.scr ?? 0, this.age ?? 0, this.sex); }
+  minorAge(): boolean { return this.age !== null && this.age > 0 && this.age < 18; }
+  renal(): RenalResult | null {
+    if (this.renalCourse === 'acute') {
+      return classifyAki({
+        scr: this.scr ?? 0, baseline: this.scrBase, within48h: this.aki48h,
+        urine: this.urine, dialysis: this.akiDialysis,
+      });
+    }
+    const egfr = this.minorAge() ? null : this.egfr();
+    return egfr === null ? null : classifyKidney({
+      egfr, course: this.renalCourse, acr: this.acr, otherDamage: this.renalDamage, diabetes: this.renalDm,
+    });
+  }
+  fenaRes(): number | null {
+    return this.renalCourse === 'acute' ? fena(this.naU ?? 0, this.naP ?? 0, this.crU ?? 0, this.scr ?? 0) : null;
+  }
+  fenaText = fenaPattern;
   cg() { return cockcroftGault(this.scr ?? 0, this.age ?? 0, this.weight ?? 0, this.sex); }
   fluids() { return hollidaySegar(this.weight ?? 0); }
   gcsText(): string { return glasgowCategory(this.gcsE + this.gcsV + this.gcsM); }

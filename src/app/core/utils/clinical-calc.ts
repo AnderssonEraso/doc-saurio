@@ -37,15 +37,6 @@ export function cockcroftGault(scr: number, age: number, weightKg: number, sex: 
   return sex === 'female' ? v * 0.85 : v;
 }
 
-export function ckdStage(egfr: number): string {
-  if (egfr >= 90) return 'G1 · Normal o alto';
-  if (egfr >= 60) return 'G2 · Levemente disminuido';
-  if (egfr >= 45) return 'G3a · Leve a moderadamente disminuido';
-  if (egfr >= 30) return 'G3b · Moderada a gravemente disminuido';
-  if (egfr >= 15) return 'G4 · Gravemente disminuido';
-  return 'G5 · Falla renal';
-}
-
 /** Líquidos de mantenimiento Holliday-Segar. */
 export function hollidaySegar(weightKg: number): { mlPerDay: number; mlPerHour: number } | null {
   if (!(weightKg > 0)) return null;
