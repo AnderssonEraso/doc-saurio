@@ -1179,7 +1179,7 @@ export class DashboardComponent {
   /** Calculadoras listadas en el menú hamburguesa (móvil). */
   readonly calcTools: { id: string; label: string; icon: string }[] = [
     { id: 'bmi', label: 'IMC', icon: 'fa-weight-scale' },
-    { id: 'bsa', label: 'Superficie corporal', icon: 'fa-child-reaching' },
+    { id: 'apend', label: 'Apendicitis (Alvarado / PAS)', icon: 'fa-notes-medical' },
     { id: 'renal', label: 'Función renal', icon: 'fa-droplet' },
     { id: 'fluids', label: 'Líquidos de mantenimiento', icon: 'fa-bottle-droplet' },
     { id: 'glasgow', label: 'Glasgow (coma)', icon: 'fa-brain' },

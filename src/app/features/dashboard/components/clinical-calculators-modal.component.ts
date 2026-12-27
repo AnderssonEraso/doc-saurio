@@ -2,11 +2,11 @@ import { Component, OnInit, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  Sex, bmi, bsa, ckdStage, cha2ds2vasc, cockcroftGault, egfrCkdEpi2021,
+  Sex, bmi, ckdStage, cha2ds2vasc, cockcroftGault, egfrCkdEpi2021,
   glasgowCategory, hollidaySegar, pregnancy, round, BURN_REGIONS, BurnMode, burnTbsa, parkland,
 } from '../../../core/utils/clinical-calc';
 import {
-  Answers, SCALES, ScaleDef, ScaleItem, defaultOf, gaDaysFromCrl, itemScore,
+  Answers, APPENDICITIS_SCALES, SCALES, ScaleDef, ScaleItem, defaultOf, gaDaysFromCrl, itemScore,
   pregnancyByUltrasound, redatingThresholdDays, scaleById, scaleScore,
 } from '../../../core/utils/clinical-scales';
 
@@ -48,15 +48,6 @@ type Tab = string;
               </div>
               @if (bmiRes(); as r) {
                 <div class="res"><b>{{ fmt(r.value) }} kg/m²</b><span>{{ r.category }}</span></div>
-              }
-            }
-            @case ('bsa') {
-              <div class="grid grid-cols-2 gap-3">
-                <label><span class="lbl">Peso (kg)</span><input type="number" min="0" step="0.1" [(ngModel)]="weight" class="inp" inputmode="decimal" /></label>
-                <label><span class="lbl">Talla (cm)</span><input type="number" min="0" step="0.1" [(ngModel)]="height" class="inp" inputmode="decimal" /></label>
-              </div>
-              @if (bsaRes(); as r) {
-                <div class="res"><b>{{ fmt(r, 2) }} m²</b><span>Superficie corporal (Mosteller)</span></div>
               }
             }
             @case ('renal') {
@@ -226,6 +217,13 @@ type Tab = string;
               <p class="text-[11px] text-slate-400 leading-relaxed">Fuentes: ATLS 10.ª ed., guía de reanimación de la American Burn Association (2018–2022) y Parkland clásica. Solo cuentan quemaduras de 2.º y 3.er grado; no las de 1.er grado.</p>
             }
             @default {
+              @if (tab === 'apend') {
+                <div class="flex flex-wrap gap-1.5">
+                  @for (s of apendScales; track s.id) {
+                    <button type="button" (click)="apendTab = s.id" [class]="apendTab === s.id ? 'tab on' : 'tab'">{{ s.label }}</button>
+                  }
+                </div>
+              }
               @if (scale(); as sc) {
                 <div>
                   <p class="text-sm font-bold text-slate-800">{{ sc.title }}</p>
@@ -311,7 +309,7 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
 
   readonly tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'bmi', label: 'IMC', icon: 'fa-weight-scale' },
-    { id: 'bsa', label: 'Sup. corporal', icon: 'fa-child-reaching' },
+    { id: 'apend', label: 'Apendicitis', icon: 'fa-notes-medical' },
     { id: 'renal', label: 'Función renal', icon: 'fa-droplet' },
     { id: 'fluids', label: 'Líquidos', icon: 'fa-bottle-droplet' },
     { id: 'glasgow', label: 'Glasgow', icon: 'fa-brain' },
@@ -321,6 +319,8 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
     ...SCALES.map((sc) => ({ id: sc.id, label: sc.label, icon: sc.icon })),
   ];
   tab: Tab = 'bmi';
+  readonly apendScales = APPENDICITIS_SCALES;
+  apendTab = APPENDICITIS_SCALES[0].id;
 
   ngOnInit(): void {
     const t = this.initialTab();
@@ -362,7 +362,6 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
   stage = ckdStage;
 
   bmiRes() { return bmi(this.weight ?? 0, this.height ?? 0); }
-  bsaRes() { return bsa(this.weight ?? 0, this.height ?? 0); }
   egfr() { return egfrCkdEpi2021(this.scr ?? 0, this.age ?? 0, this.sex); }
   cg() { return cockcroftGault(this.scr ?? 0, this.age ?? 0, this.weight ?? 0, this.sex); }
   fluids() { return hollidaySegar(this.weight ?? 0); }
@@ -437,10 +436,12 @@ export class ClinicalCalculatorsModalComponent implements OnInit {
   }
   gaLabel(days: number): string { return `${Math.floor(days / 7)} s + ${days % 7} d`; }
 
-  scale(): ScaleDef | undefined { return scaleById(this.tab); }
-  ans(): Answers { this.tick(); return this.answers.get(this.tab) ?? {}; }
+  /** Escala visible: la pestaña Apendicitis contiene dos. */
+  private scaleId(): string { return this.tab === 'apend' ? this.apendTab : this.tab; }
+  scale(): ScaleDef | undefined { return scaleById(this.scaleId()); }
+  ans(): Answers { this.tick(); return this.answers.get(this.scaleId()) ?? {}; }
   set(key: string, v: number | null): void {
-    this.answers.set(this.tab, { ...this.ans(), [key]: v });
+    this.answers.set(this.scaleId(), { ...this.ans(), [key]: v });
     this.tick.update((x) => x + 1);
   }
   val(it: ScaleItem): number { return this.ans()[it.key] ?? defaultOf(it); }

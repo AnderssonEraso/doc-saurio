@@ -462,10 +462,112 @@ const sadPersons: ScaleDef = {
   notes: 'Patterson et al., 1983. Su validez predictiva es limitada: úsala como guía de entrevista y no como único criterio de decisión.',
 };
 
+/* ───────────────────────────── Apendicitis ───────────────────────────── */
+const alvarado: ScaleDef = {
+  id: 'alvarado',
+  label: 'Alvarado (adultos)',
+  title: 'Escala de Alvarado modificada',
+  subtitle: 'Probabilidad de apendicitis aguda (MANTRELS)',
+  icon: 'fa-notes-medical',
+  items: [
+    ck('m', 'M · Migración del dolor'),
+    ck('a', 'A · Anorexia'),
+    ck('n', 'N · Náuseas y vómito'),
+    ck('t', 'T · Hipersensibilidad en cuadrante inferior derecho', 2),
+    ck('r', 'R · Rebote (signo de Blumberg)'),
+    ck('e', 'E · Elevación de la temperatura > 38 °C'),
+    ck('l', 'L · Leucocitosis > 10.000 /mm³', 2),
+    ck('s', 'S · Desviación a la izquierda (neutrofilia > 75 %)'),
+  ],
+  interpret(score) {
+    if (score <= 4) {
+      return {
+        score, max: 10, level: 'low',
+        title: score === 0 ? 'Sin criterios marcados' : 'Apendicitis poco probable · ≈ 30 %',
+        detail: 'Considerar otras causas: es difícil, pero no imposible, que se trate de apendicitis aguda.',
+        management: [
+          'Manejo conservador y búsqueda de diagnósticos alternativos.',
+          'Reevaluar si el dolor persiste o cambia; explicar signos de alarma.',
+        ],
+      };
+    }
+    if (score <= 6) {
+      return {
+        score, max: 10, level: 'mid',
+        title: 'Posible apendicitis · ≈ 66 %',
+        detail: 'Cuadro posible, pero con manifestaciones no diagnósticas.',
+        management: [
+          'Observación e ingreso hospitalario, con reevaluación clínica seriada.',
+          'Realizar TAC. En embarazo, preferir ecografía o resonancia.',
+        ],
+      };
+    }
+    return {
+      score, max: 10, level: 'high',
+      title: 'Apendicitis muy probable · ≈ 93 %',
+      detail: 'Puntaje de alta certeza de apendicitis aguda.',
+      management: ['Valoración urgente por cirugía: la escala indica tratamiento quirúrgico.'],
+    };
+  },
+  notes: 'Fuentes: Motta-Ramírez et al., Rev Sanid Milit Mex 2017;71:321-331. Díaz-Barrientos et al., Rev Gastroenterol Mex 2018;83(2):112-116.',
+};
+
+const pas: ScaleDef = {
+  id: 'pas',
+  label: 'PAS (pediátrica)',
+  title: 'Pediatric Appendicitis Score (PAS)',
+  subtitle: 'Probabilidad de apendicitis aguda de 1 a 17 años',
+  icon: 'fa-child',
+  items: [
+    ck('an', 'Anorexia'),
+    ck('nv', 'Náuseas o vómito'),
+    ck('mi', 'Migración del dolor'),
+    ck('fi', 'Fiebre > 38 °C'),
+    ck('to', 'Dolor con la tos, la percusión o al saltar', 2),
+    ck('fid', 'Hipersensibilidad en cuadrante inferior derecho', 2),
+    ck('leu', 'Leucocitos > 10.000 /mm³'),
+    ck('neu', 'Neutrófilos más cayados > 7.500 /mm³'),
+  ],
+  interpret(score) {
+    if (score <= 2) {
+      return {
+        score, max: 10, level: 'low',
+        title: 'Riesgo bajo · ≈ 2 % de apendicitis',
+        detail: 'Apendicitis aguda poco probable.',
+        management: [
+          'Buscar otras causas del dolor abdominal.',
+          'Si se da de alta, explicar signos de alarma y reevaluar si el dolor persiste.',
+        ],
+      };
+    }
+    if (score <= 6) {
+      return {
+        score, max: 10, level: 'mid',
+        title: 'Indeterminado para apendicitis',
+        detail: 'El puntaje no confirma ni descarta apendicitis aguda.',
+        management: [
+          'Observación con reevaluación clínica seriada.',
+          'Considerar imagen (ecografía como primera opción) y valoración por cirugía.',
+        ],
+      };
+    }
+    return {
+      score, max: 10, level: 'high',
+      title: 'Riesgo alto de apendicitis',
+      detail: 'Con PAS ≥ 7 y sin imágenes, se describe un 4 % de apendicectomías en blanco.',
+      management: ['Valoración urgente por cirugía pediátrica.'],
+    };
+  },
+  notes: 'Fuentes: Samuel M., J Pediatr Surg 2002;37:877. Goldman RD et al., J Pediatr 2008;153:278.',
+};
+
+/** Escalas del módulo Apendicitis: comparten una sola pestaña con dos apartados. */
+export const APPENDICITIS_SCALES: ScaleDef[] = [alvarado, pas];
+
 export const SCALES: ScaleDef[] = [curb65, gbs, nihss, timiNste, timiSte, wells, sadPersons];
 
 export function scaleById(id: string): ScaleDef | undefined {
-  return SCALES.find((s) => s.id === id);
+  return [...SCALES, ...APPENDICITIS_SCALES].find((s) => s.id === id);
 }
 
 /* ─────────────── Edad gestacional por ecografía ─────────────── */

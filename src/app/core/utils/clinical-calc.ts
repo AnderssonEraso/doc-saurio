@@ -15,12 +15,6 @@ export function bmi(weightKg: number, heightCm: number): { value: number; catego
   return { value, category };
 }
 
-/** Superficie corporal (Mosteller), m². */
-export function bsa(weightKg: number, heightCm: number): number | null {
-  if (!(weightKg > 0) || !(heightCm > 0)) return null;
-  return Math.sqrt((heightCm * weightKg) / 3600);
-}
-
 /** Filtrado glomerular CKD-EPI 2021 (creatinina en mg/dL), mL/min/1.73 m². */
 export function egfrCkdEpi2021(scr: number, age: number, sex: Sex): number | null {
   if (!(scr > 0) || !(age > 0)) return null;
