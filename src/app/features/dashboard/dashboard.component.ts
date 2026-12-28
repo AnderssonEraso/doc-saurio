@@ -30,7 +30,7 @@ import { SCALES } from '../../core/utils/clinical-scales';
 import { SharedSchemesModalComponent } from './components/shared-schemes-modal.component';
 import { FriendsModalComponent } from './components/friends-modal.component';
 import { FriendsService } from '../../core/services/friends.service';
-import { SharingService } from '../../core/services/sharing.service';
+import { ShareModalComponent } from './components/share-modal.component';
 import { UserAvatarComponent } from '../../shared/components/user-avatar.component';
 import { getDisplayName } from '../../core/models/user.model';
 
@@ -54,6 +54,7 @@ import { getDisplayName } from '../../core/models/user.model';
     ClinicalCalculatorsModalComponent,
     SharedSchemesModalComponent,
     FriendsModalComponent,
+    ShareModalComponent,
     UserAvatarComponent,
   ],
   template: `
@@ -494,10 +495,10 @@ import { getDisplayName } from '../../core/models/user.model';
                     </div>
                       <button
                         type="button"
-                        (click)="confirmShareDisease(disease, $event)"
+                        (click)="openShareDisease(disease, $event)"
                         class="p-2 md:p-1 text-violet-500 hover:text-violet-700 rounded cursor-pointer"
-                        title="Compartir con mis amigos"
-                        [attr.aria-label]="'Compartir ' + disease.name + ' con mis amigos'"
+                        title="Compartir con un amigo"
+                        [attr.aria-label]="'Compartir ' + disease.name + ' con un amigo'"
                       >
                         <i class="fa-solid fa-share-nodes text-xs"></i>
                       </button>
@@ -578,10 +579,10 @@ import { getDisplayName } from '../../core/models/user.model';
                       {{ disease.name }}
                       <button
                         type="button"
-                        (click)="confirmShareDisease(disease)"
+                        (click)="openShareDisease(disease)"
                         class="ml-1 p-1.5 align-middle text-base leading-none text-violet-600 hover:text-violet-800 hover:bg-violet-50 rounded-lg transition cursor-pointer"
-                        title="Compartir con mis amigos"
-                        [attr.aria-label]="'Compartir ' + disease.name + ' con mis amigos'"
+                        title="Compartir con un amigo"
+                        [attr.aria-label]="'Compartir ' + disease.name + ' con un amigo'"
                       >
                         <i class="fa-solid fa-share-nodes"></i>
                       </button>
@@ -1119,7 +1120,15 @@ import { getDisplayName } from '../../core/models/user.model';
         <app-clinical-calculators-modal [initialTab]="calcTab()" (closed)="showCalcModal.set(false)"></app-clinical-calculators-modal>
       }
       @if (showSharedModal()) {
-        <app-shared-schemes-modal (closed)="showSharedModal.set(false)" (openFriends)="showSharedModal.set(false); showFriendsModal.set(true)"></app-shared-schemes-modal>
+        <app-shared-schemes-modal (closed)="showSharedModal.set(false)" (openFriends)="showSharedModal.set(false); showFriendsModal.set(true)" (share)="shareTarget.set($event)"></app-shared-schemes-modal>
+      }
+      @if (shareTarget(); as target) {
+        <app-share-modal
+          [disease]="target.disease"
+          [treatments]="target.treatments"
+          (closed)="shareTarget.set(null)"
+          (openFriends)="shareTarget.set(null); showSharedModal.set(false); showFriendsModal.set(true)"
+        ></app-share-modal>
       }
       @if (showFriendsModal()) {
         <app-friends-modal (closed)="showFriendsModal.set(false)"></app-friends-modal>
@@ -1155,7 +1164,6 @@ export class DashboardComponent {
   protected readonly clipboard = inject(ClipboardService);
   protected readonly toast = inject(ToastService);
   protected readonly friends = inject(FriendsService);
-  private readonly sharing = inject(SharingService);
   private readonly router = inject(Router);
 
   constructor() {
@@ -1238,6 +1246,8 @@ export class DashboardComponent {
   }
   showSharedModal = signal(false);
   showFriendsModal = signal(false);
+  /** Lo que se va a compartir; null = ventana cerrada. */
+  shareTarget = signal<{ disease: Disease; treatments: Treatment[] } | null>(null);
   showToolsMenu = signal(false);
   displayName = computed(() => getDisplayName(this.auth.currentUser()));
 
@@ -1312,41 +1322,15 @@ export class DashboardComponent {
     });
   }
 
-  /** Comparte todos los esquemas de la patología con los amigos del usuario. */
-  async confirmShareDisease(disease: Disease, e?: Event): Promise<void> {
+  /** Abre la ventana para elegir con quién compartir todos los esquemas de la patología. */
+  openShareDisease(disease: Disease, e?: Event): void {
     e?.stopPropagation();
     const treatments = this.medical.treatments().filter(t => t.diseaseId === disease.id);
     if (!treatments.length) {
       this.toast.warning('Sin esquemas', `Agrega un esquema a "${disease.name}" para poder compartirla.`);
       return;
     }
-
-    if (!(await this.friends.load())) return;
-    const total = this.friends.friends().length;
-    if (!total) {
-      this.confirmDialogState.set({
-        isOpen: true,
-        title: 'Aún no tienes amigos',
-        message: 'Agrega a tus colegas como amigos para poder compartirles esta patología.',
-        confirmText: 'Agregar amigos',
-        type: 'info',
-        icon: 'fa-user-plus',
-        onConfirm: () => this.showFriendsModal.set(true),
-      });
-      return;
-    }
-
-    const schemes = treatments.length === 1 ? 'su esquema' : `sus ${treatments.length} esquemas`;
-    this.confirmDialogState.set({
-      isOpen: true,
-      title: '¿Compartir con tus amigos?',
-      message: `${total === 1 ? 'Tu amigo podrá' : `Tus ${total} amigos podrán`} ver e importar ${schemes}, con recomendaciones y notas clínicas. Si ya lo compartiste, se actualizará la copia.`,
-      itemName: disease.name,
-      confirmText: 'Compartir',
-      type: 'info',
-      icon: 'fa-share-nodes',
-      onConfirm: async () => { await this.sharing.shareTreatments(disease, treatments); },
-    });
+    this.shareTarget.set({ disease, treatments });
   }
 
   async saveDisease(data: Omit<Disease, 'id' | 'createdAt'> & { id?: string }): Promise<void> {

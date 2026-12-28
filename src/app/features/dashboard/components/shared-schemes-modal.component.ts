@@ -1,6 +1,8 @@
 import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Disease } from '../../../core/models/disease.model';
+import { Treatment } from '../../../core/models/treatment.model';
 import { SharedScheme, SharingService } from '../../../core/services/sharing.service';
 import { MedicalDataService } from '../../../core/services/medical-data.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -19,7 +21,7 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
             <div class="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center shrink-0"><i class="fa-solid fa-people-arrows text-white text-sm"></i></div>
             <div class="min-w-0">
               <h2 class="text-white font-bold text-base">Esquemas compartidos</h2>
-              <p class="text-violet-100 text-xs truncate">Los tuyos y los de tus amigos: importa a tu cuenta lo que te sirva</p>
+              <p class="text-violet-100 text-xs truncate">Lo que te enviaron tus amigos y lo que tú compartiste</p>
             </div>
           </div>
           <button type="button" (click)="closed.emit()" class="text-white/80 hover:text-white hover:bg-white/20 rounded-full w-8 h-8 shrink-0 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
@@ -35,14 +37,14 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
                 <span class="truncate">{{ medical.activeTreatment()!.name }}</span>
               </p>
               <button type="button" (click)="shareActive()" [disabled]="busy()" class="px-3 py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-lg disabled:opacity-60 cursor-pointer shrink-0">
-                <i class="fa-solid fa-share-nodes mr-1"></i>{{ alreadyShared() ? 'Actualizar copia compartida' : 'Compartir con mis amigos' }}
+                <i class="fa-solid fa-share-nodes mr-1"></i>Compartir con...
               </button>
             </div>
           } @else {
             <p class="text-xs text-slate-500">Selecciona una patología y un esquema en el panel para poder compartirlo.</p>
           }
           <button type="button" (click)="openFriends.emit()" class="mt-1.5 text-xs font-semibold text-violet-700 hover:underline cursor-pointer">
-            <i class="fa-solid fa-user-group mr-1"></i>{{ friends.friends().length ? 'Lo ven tus amigos (' + friends.friends().length + ')' : 'Agrega amigos para que vean lo que compartes' }}
+            <i class="fa-solid fa-user-group mr-1"></i>{{ friends.friends().length ? 'Administrar amigos (' + friends.friends().length + ')' : 'Agrega amigos para poder compartir con ellos' }}
           </button>
         </div>
 
@@ -76,6 +78,17 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
                     <i class="fa-solid fa-user-doctor mr-1"></i>{{ s.authorName }}@if (s.authorSpecialty) { · {{ s.authorSpecialty }} }
                     · {{ s.updatedAt | date: 'dd/MM/yyyy' }} · {{ s.recommendations.length }} recomendaciones · {{ s.importCount }} importaciones
                   </p>
+                  @if (s.userId === auth.currentUser()?.id) {
+                    <div class="flex flex-wrap items-center gap-1 mt-1.5 text-[11px]">
+                      <span class="text-slate-500">Compartido con:</span>
+                      @for (id of s.recipientIds; track id) {
+                        <span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-violet-50 text-violet-800 font-semibold">
+                          {{ friendName(id) }}
+                          <button type="button" (click)="removeRecipient(s, id)" [disabled]="busy()" [attr.aria-label]="'Dejar de compartir con ' + friendName(id)" title="Dejar de compartir" class="w-4 h-4 rounded-full hover:bg-violet-200 cursor-pointer"><i class="fa-solid fa-xmark text-[10px]"></i></button>
+                        </span>
+                      } @empty { <span class="font-semibold text-amber-700">nadie todavía</span> }
+                    </div>
+                  }
                 </div>
                 <div class="flex sm:flex-col gap-2 shrink-0">
                   <button type="button" (click)="importIt(s)" [disabled]="busy()" class="flex-1 px-3 py-1.5 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg disabled:opacity-60 cursor-pointer">
@@ -128,6 +141,7 @@ import { RichTextPipe } from '../../../shared/pipes/rich-text.pipe';
 export class SharedSchemesModalComponent implements OnInit {
   readonly closed = output<void>();
   readonly openFriends = output<void>();
+  readonly share = output<{ disease: Disease; treatments: Treatment[] }>();
   readonly friends = inject(FriendsService);
   readonly sharing = inject(SharingService);
   readonly medical = inject(MedicalDataService);
@@ -154,22 +168,25 @@ export class SharedSchemesModalComponent implements OnInit {
     this.friends.load();
   }
 
-  alreadyShared(): boolean {
-    const t = this.medical.activeTreatment();
-    return !!t && this.sharing.isShared(t.id);
-  }
-
   toggle(id: string): void {
     this.expanded.set(this.expanded() === id ? null : id);
   }
 
-  async shareActive(): Promise<void> {
-    const d = this.medical.activeDisease();
-    const t = this.medical.activeTreatment();
-    if (!d || !t) return;
+  shareActive(): void {
+    const disease = this.medical.activeDisease();
+    const treatment = this.medical.activeTreatment();
+    if (disease && treatment) this.share.emit({ disease, treatments: [treatment] });
+  }
+
+  async removeRecipient(s: SharedScheme, userId: string): Promise<void> {
+    if (!confirm(`¿Dejar de compartir "${s.diseaseName} · ${s.treatmentName}" con ${this.friendName(userId)}?`)) return;
     this.busy.set(true);
-    await this.sharing.shareTreatments(d, [t]);
+    await this.sharing.removeRecipient(s.id, userId);
     this.busy.set(false);
+  }
+
+  friendName(userId: string): string {
+    return this.friends.relationWith(userId)?.colleague.displayName ?? 'Usuario no disponible';
   }
 
   async importIt(s: SharedScheme): Promise<void> {

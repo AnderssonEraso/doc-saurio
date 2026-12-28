@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { AuthService } from './auth.service';
 import { MedicalDataService } from './medical-data.service';
+import { Colleague } from './friends.service';
 import { ToastService } from './toast.service';
 import { Disease, DiseaseSeverity } from '../models/disease.model';
 import { Treatment } from '../models/treatment.model';
@@ -33,6 +34,8 @@ export interface SharedScheme {
   duration: string;
   clinicalNotes: string;
   recommendations: SharedRecommendation[];
+  /** Con quién se compartió (completo solo para el autor). */
+  recipientIds: string[];
   importCount: number;
   createdAt: string;
   updatedAt: string;
@@ -51,10 +54,11 @@ export class SharingService {
   async load(): Promise<void> {
     this.isLoading.set(true);
     try {
-      const { data, error } = await this.supabase.client
-        .from('shared_schemes')
-        .select('*')
-        .order('updated_at', { ascending: false });
+      const [{ data, error: schemesError }, recipients] = await Promise.all([
+        this.supabase.client.from('shared_schemes').select('*').order('updated_at', { ascending: false }),
+        this.supabase.client.from('shared_scheme_recipients').select('scheme_id, user_id'),
+      ]);
+      const error = schemesError ?? recipients.error;
       if (error) {
         this.toast.error('Error', 'No se pudo cargar la biblioteca compartida: ' + error.message);
         return;
@@ -77,6 +81,7 @@ export class SharingService {
         duration: r.duration,
         clinicalNotes: r.clinical_notes ?? '',
         recommendations: Array.isArray(r.recommendations) ? (r.recommendations as unknown as SharedRecommendation[]) : [],
+        recipientIds: (recipients.data ?? []).filter(x => x.scheme_id === r.id).map(x => x.user_id),
         importCount: r.import_count,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
@@ -86,21 +91,31 @@ export class SharingService {
     }
   }
 
-  /** ¿Ya compartí este tratamiento? */
-  isShared(treatmentId: string): boolean {
+  /** Personas con las que el usuario ya compartió este tratamiento. */
+  recipientsOf(treatmentId: string): string[] {
     const me = this.auth.currentUser()?.id;
-    return this.schemes().some(s => s.userId === me && s.sourceTreatmentId === treatmentId);
+    return this.schemes().find(s => s.userId === me && s.sourceTreatmentId === treatmentId)?.recipientIds ?? [];
   }
 
-  /** Publica (o actualiza) una copia de los esquemas para los amigos del usuario. */
-  async shareTreatments(disease: Disease, treatments: Treatment[]): Promise<boolean> {
+  async removeRecipient(schemeId: string, userId: string): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('shared_scheme_recipients')
+      .delete()
+      .eq('scheme_id', schemeId)
+      .eq('user_id', userId);
+    if (error) this.toast.error('Error', 'No se pudo retirar el acceso: ' + error.message);
+    else this.toast.info('Acceso retirado', 'Esa persona ya no ve el esquema');
+    await this.load();
+  }
+
+  /** Publica (o actualiza) una copia de los esquemas solo para las personas elegidas. */
+  async shareTreatments(disease: Disease, treatments: Treatment[], people: Colleague[]): Promise<boolean> {
     const user = this.auth.currentUser();
-    if (!user || !treatments.length) return false;
+    if (!user || !treatments.length || !people.length) return false;
 
     const category = this.medical.categories().find(c => c.id === disease.categoryId);
     const recs = this.medical.recommendations();
     const rows = treatments.map(treatment => ({
-      user_id: user.id,
       author_name: getDisplayName(user),
       author_specialty: user.specialty ?? null,
       source_treatment_id: treatment.id,
@@ -119,20 +134,20 @@ export class SharingService {
         .filter(r => r.treatmentId === treatment.id)
         .sort((a, b) => a.order - b.order)
         .map((r, i) => ({ type: r.type, title: r.title, description: r.description, order: i + 1 })),
-      updated_at: new Date().toISOString(),
     }));
 
-    const { error } = await this.supabase.client
-      .from('shared_schemes')
-      .upsert(rows, { onConflict: 'user_id,source_treatment_id' });
-
+    // Copia y destinatarios se guardan juntos: nunca queda publicada sin destinatario
+    const { error } = await this.supabase.client.rpc('share_schemes', {
+      schemes: rows,
+      recipient_ids: people.map(p => p.id),
+    });
     if (error) {
       this.toast.error('No se pudo compartir', error.message);
       return false;
     }
     this.toast.success(
       rows.length === 1 ? 'Esquema compartido' : `${rows.length} esquemas compartidos`,
-      `Tus amigos ya pueden ver e importar "${disease.name}"`
+      `"${disease.name}" ya está disponible para ${people.map(p => p.displayName).join(', ')}`
     );
     await this.load();
     return true;
@@ -145,7 +160,7 @@ export class SharingService {
       return;
     }
     this.schemes.update(list => list.filter(s => s.id !== id));
-    this.toast.info('Esquema retirado', 'Ya no está visible para tus amigos');
+    this.toast.info('Esquema retirado', 'Ya no está visible para nadie más');
   }
 
   /** Copia un esquema compartido a la cuenta del usuario actual. */

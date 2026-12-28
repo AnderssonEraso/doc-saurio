@@ -18,7 +18,7 @@ type FriendsTab = 'friends' | 'requests' | 'search';
             <div class="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center shrink-0"><i class="fa-solid fa-user-group text-white text-sm"></i></div>
             <div class="min-w-0">
               <h2 class="text-white font-bold text-base">Amigos</h2>
-              <p class="text-violet-100 text-xs truncate">Tus amigos ven los esquemas que compartes, y tú los suyos</p>
+              <p class="text-violet-100 text-xs truncate">Envía una solicitud para poder compartir esquemas con esa persona</p>
             </div>
           </div>
           <button type="button" (click)="closed.emit()" aria-label="Cerrar" class="text-white/80 hover:text-white hover:bg-white/20 rounded-full w-8 h-8 shrink-0 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
@@ -144,7 +144,7 @@ export class FriendsModalComponent implements OnInit {
   }
 
   async unfriend(f: Friendship): Promise<void> {
-    if (!confirm(`¿Eliminar a ${f.colleague.displayName} de tus amigos? Dejarán de ver los esquemas que comparten entre sí.`)) return;
+    if (!confirm(`¿Eliminar a ${f.colleague.displayName} de tus amigos? Se retirarán los esquemas que se hayan compartido entre ustedes.`)) return;
     await this.run(this.friends.remove(f));
   }
 

@@ -131,7 +131,7 @@ export class FriendsService {
     } else if (!data.length) {
       this.toast.info('Solicitud no disponible', 'La solicitud fue cancelada');
     } else {
-      this.toast.success('Solicitud aceptada', `Tú y ${f.colleague.displayName} ya pueden ver sus esquemas compartidos`);
+      this.toast.success('Solicitud aceptada', `Tú y ${f.colleague.displayName} ya pueden compartirse esquemas`);
     }
     await this.load();
   }

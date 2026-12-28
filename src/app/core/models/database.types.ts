@@ -308,6 +308,12 @@ export type Database = {
         Update: { status?: 'accepted' };
         Relationships: [];
       };
+      shared_scheme_recipients: {
+        Row: { scheme_id: string; user_id: string; created_at: string };
+        Insert: { scheme_id: string; user_id: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       shared_schemes: {
         Row: {
           id: string;
@@ -396,6 +402,10 @@ export type Database = {
       };
     };
     Functions: {
+      share_schemes: {
+        Args: { schemes: Json; recipient_ids: string[] };
+        Returns: undefined;
+      };
       is_friend: {
         Args: { other_user_id: string };
         Returns: boolean;
